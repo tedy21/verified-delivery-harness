@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import model_serializer, BaseModel, ConfigDict
 
 CONTRACT_VERSION = "1"
 
@@ -78,10 +78,16 @@ class SubmitOrderOut(BaseModel):
 
 
 class OrderStatusOut(BaseModel):
+    """Contract guide: state required; stage, note, release optional strings. Absent, never null:
+    the Check contract output_schema rule refused "release": null."""
     state: OrderState
-    stage: str | None
-    note: str | None
-    release: str | None  # contract guide: a version string, e.g. "1.0.0", not an object
+    stage: str | None = None
+    note: str | None = None
+    release: str | None = None  # a version string, e.g. "1.0.0", not an object
+
+    @model_serializer(mode="wrap")
+    def _drop_none(self, handler: Any) -> dict[str, Any]:
+        return {k: v for k, v in handler(self).items() if v is not None}
 
 
 class DeliverOut(BaseModel):

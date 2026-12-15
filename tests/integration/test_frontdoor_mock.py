@@ -57,7 +57,9 @@ def test_full_contract_sequence(server):
                                                         "harnesses", "models"}
     assert d["harnesses"] == [] and d["models"] == []  # nothing registered yet; never invented
     assert out["submit_order"]["accepted"] and out["submit_order"] == out["submit_order_repeat"]
-    assert set(out["order_status"]) == {"state", "stage", "note", "release"}
+    # Contract guide: state required; stage/note/release optional strings, omitted rather than null.
+    assert "state" in out["order_status"] and set(out["order_status"]) <= {"state", "stage", "note", "release"}
+    assert all(v is not None for v in out["order_status"].values())
     assert out["order_status"]["state"] == "queued"
     assert set(out["deliver"]) == {"request_id", "status", "served_by_version", "summary"}
     assert out["deliver"] == out["deliver_repeat"]

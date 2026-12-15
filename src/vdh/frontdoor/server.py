@@ -23,7 +23,7 @@ from starlette.responses import JSONResponse
 from vdh import __version__
 from vdh.config import Settings
 from vdh.frontdoor.auth import Authenticator, AuthResult, SimHoursAuthMiddleware, webhook_ledger_for
-from vdh.frontdoor.contract import Deliver, DescribeOut, SubmitOrder
+from vdh.frontdoor.contract import Deliver, DeliverOut, DescribeOut, OrderStatusOut, SubmitOrder, SubmitOrderOut
 from vdh.orders.service import OrderService
 from vdh.traffic.deliver import DeliverService
 
@@ -54,34 +54,34 @@ def build_mcp(fd: FrontDoor) -> FastMCP:
     )
 
     @mcp.tool(description="Factory contract v1: describe this harness.")
-    def describe() -> dict[str, Any]:
-        return fd.describe().model_dump()
+    def describe() -> DescribeOut:
+        return fd.describe()
 
     @mcp.tool(description="Factory contract v1: place an order (new_product or change). Idempotent on order_id.")
     async def submit_order(
         order_id: str, run_id: str, kind: str, client_name: str, request_text: str,
         world: dict[str, Any], virtual_now: Any, product_id: str | None = None,
         model_gateway: dict[str, Any] | None = None,
-    ) -> dict[str, Any]:
+    ) -> SubmitOrderOut:
         order = SubmitOrder(order_id=order_id, run_id=run_id, kind=kind, product_id=product_id,
                             client_name=client_name, request_text=request_text, world=world,
                             virtual_now=virtual_now, model_gateway=model_gateway)
-        return fd.orders.submit(order).model_dump()
+        return fd.orders.submit(order)
 
     @mcp.tool(description="Factory contract v1: the state of an order.")
-    def order_status(order_id: str) -> dict[str, Any]:
-        return fd.orders.status(order_id).model_dump()
+    def order_status(order_id: str) -> OrderStatusOut:
+        return fd.orders.status(order_id)
 
     @mcp.tool(description="Factory contract v1: one live request or event for a product. Idempotent on request_id.")
     async def deliver(product_id: str, request_id: str, kind: str, virtual_now: Any,
-                      payload: Any = None) -> dict[str, Any]:
+                      payload: Any = None) -> DeliverOut:
         t0 = time.monotonic()
         out = await fd.deliveries.deliver(Deliver(product_id=product_id, request_id=request_id, kind=kind,
                                                   virtual_now=virtual_now, payload=payload))
         log.info("delivery answered", extra={"product_id": product_id, "request_id": request_id, "kind": kind,
                                              "status": out.status, "served_by_version": out.served_by_version,
                                              "latency_ms": int((time.monotonic() - t0) * 1000)})
-        return out.model_dump()
+        return out
 
     return mcp
 
