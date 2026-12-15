@@ -1,134 +1,148 @@
-"""Front-door authentication (contract FC-5).
+"""Front-door authentication (contract FC-5): Standard Webhooks.
 
-From the brief, Factory contract v1: "Sim Hours sends every call with
-Authorization: Bearer <registration secret> and
-X-SimHours-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">,
-keyed with the same secret (RFC 2104), so your harness can check that a call came from
-Sim Hours and is fresh."
+Official clarification from the Week 2 assignment group (replaces the brief's Bearer + X-SimHours-Signature
+wording):
+- every incoming Sim Hours request is a Standard Webhook with headers `webhook-id`,
+  `webhook-timestamp` (Unix seconds) and `webhook-signature`;
+- signed content is `{webhook-id}.{webhook-timestamp}.{raw request body}`, HMAC-SHA256;
+- the registration secret is `whsec_<base64>`; the key is the base64-decoded part after the prefix;
+- the signature header is `v1,<base64 HMAC>` (Standard Webhooks allows several, space-separated);
+- timestamps more than 300 s from the local clock are rejected;
+- a repeated `webhook-id` is rejected;
+- there is NO incoming Bearer token. (Factory and app tokens are Bearer tokens on *our* outbound
+  calls to the world; that is the world client's concern, not this module's.)
 
-What is NOT stated, and so is not assumed here (plan D1):
-- the freshness window (ours: VDH_HMAC_MAX_SKEW_S, default 300 s);
-- how a request with an empty body (e.g. an MCP GET stream) is signed: we hash whatever raw
-  bytes arrive, which is b"" for an empty body;
-- whether the header ever carries more than one v1 value: we require exactly one t and at least
-  one v1, and accept if any v1 matches.
+Signature and timestamp checks are done by the `standardwebhooks` reference library (MIT,
+standardwebhooks.com) over the raw body bytes exactly as received, never re-serialised JSON. This
+module adds what the library does not do: the repeated-id check (`ReplayGuard`, durable in SQLite
+so it survives a restart) and the ASGI plumbing.
 
-Modes: `log` verifies and records every result but lets the call through (until the real
-contract check proves the format); `enforce` rejects with 401. In both modes the outcome of
-every check is passed to `on_result` and logged, secrets redacted.
+Still pending from the tutor (plan D1): the HTTP status Sim Hours expects for a rejected call
+(we answer 401 for a bad signature and 409 for a repeated id), and whether a Sim Hours *retry* of a
+deliver re-uses its webhook-id. If it does, rejecting it could cost the retry; see BLOCKERS AUTH-1.
 """
 
 from __future__ import annotations
 
 import hashlib
-import hmac
 import json
 import logging
+import sqlite3
+import threading
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
+
+from standardwebhooks import Webhook
+from standardwebhooks.webhooks import WebhookVerificationError
 
 from vdh.config import HmacMode
 
 log = logging.getLogger("vdh.frontdoor.auth")
 
-SIGNATURE_HEADER = "x-simhours-signature"
+ID_HEADER = "webhook-id"
+TIMESTAMP_HEADER = "webhook-timestamp"
+SIGNATURE_HEADER = "webhook-signature"
+TOLERANCE_S = 300  # official: reject timestamps more than 300 s from the local clock (also the library's)
+SECRET_PREFIX = "whsec_"
+
+
+class SecretFormatError(ValueError):
+    pass
+
+
+def load_webhook(secret: str) -> Webhook:
+    """Build the verifier, refusing a secret that is not `whsec_<base64>` (official format)."""
+    if not secret.startswith(SECRET_PREFIX):
+        raise SecretFormatError("registration secret must start with whsec_")
+    try:
+        return Webhook(secret)
+    except Exception as e:  # binascii.Error, EmptyWebhookSecretError
+        raise SecretFormatError(f"registration secret is not valid base64 after whsec_ ({type(e).__name__})") from None
 
 
 @dataclass(frozen=True)
 class AuthResult:
     ok: bool
     reason: str  # "ok" or why it failed; never contains the secret
-    bearer_ok: bool | None = None
-    signature_ok: bool | None = None
-    skew_s: int | None = None
+    webhook_id: str | None = None
+    status: int = 200  # HTTP status used when rejecting
 
 
-def sign(secret: str, body: bytes, t: int) -> str:
-    """The header value Sim Hours would send (used by our mock driver and tests)."""
-    mac = hmac.new(secret.encode("utf-8"), f"{t}.".encode("ascii") + body, hashlib.sha256).hexdigest()
-    return f"t={t},v1={mac}"
+class ReplayGuard:
+    """Durable record of accepted webhook-ids. `first_time(id)` is True exactly once per id.
+
+    Ids are recorded only after the signature verifies, so a forged request cannot burn a real id.
+    Ids older than 2 × tolerance are pruned: a replay that old already fails the timestamp check.
+    """
+
+    def __init__(self, conn: sqlite3.Connection) -> None:
+        self.conn = conn
+        self._lock = threading.Lock()
+        self._since_prune = 0
+
+    def first_time(self, webhook_id: str, now: float | None = None) -> bool:
+        now_i = int(time.time() if now is None else now)
+        with self._lock:
+            cur = self.conn.execute(
+                "INSERT OR IGNORE INTO webhook_ids(webhook_id, received_at) VALUES (?, ?)", (webhook_id, now_i)
+            )
+            self._since_prune += 1
+            if self._since_prune >= 500:
+                self._since_prune = 0
+                self.conn.execute("DELETE FROM webhook_ids WHERE received_at < ?", (now_i - 2 * TOLERANCE_S,))
+            return cur.rowcount == 1
 
 
-def parse_signature(header: str) -> tuple[int, list[str]] | None:
-    t: int | None = None
-    v1: list[str] = []
-    for part in header.split(","):
-        key, sep, value = part.strip().partition("=")
-        if not sep:
-            return None
-        if key == "t":
-            if t is not None or not value.isdigit():
-                return None
-            t = int(value)
-        elif key == "v1":
-            v1.append(value.strip().lower())
-    if t is None or not v1:
-        return None
-    return t, v1
+class Authenticator:
+    def __init__(self, secret: str | None, replay: ReplayGuard | None) -> None:
+        self.webhook = load_webhook(secret) if secret else None
+        self.replay = replay
 
-
-def verify(
-    secret: str | None,
-    authorization: str | None,
-    signature_header: str | None,
-    body: bytes,
-    *,
-    now: float | None = None,
-    max_skew_s: int = 300,
-) -> AuthResult:
-    if not secret:
-        return AuthResult(False, "no registration secret configured")
-    bearer_ok = False
-    if authorization:
-        scheme, _, token = authorization.partition(" ")
-        bearer_ok = scheme.lower() == "bearer" and hmac.compare_digest(token.strip().encode(), secret.encode())
-    if not signature_header:
-        return AuthResult(False, "missing signature header", bearer_ok, False)
-    parsed = parse_signature(signature_header)
-    if parsed is None:
-        return AuthResult(False, "malformed signature header", bearer_ok, False)
-    t, candidates = parsed
-    expected = sign(secret, body, t).split("v1=", 1)[1]
-    sig_ok = any(hmac.compare_digest(expected, c) for c in candidates)
-    skew = int((time.time() if now is None else now) - t)
-    if not sig_ok:
-        return AuthResult(False, "signature mismatch", bearer_ok, False, skew)
-    if abs(skew) > max_skew_s:
-        return AuthResult(False, "stale or future timestamp", bearer_ok, True, skew)
-    if not bearer_ok:
-        return AuthResult(False, "bearer token missing or wrong", False, True, skew)
-    return AuthResult(True, "ok", True, True, skew)
+    def check(self, headers: dict[str, str], body: bytes) -> AuthResult:
+        h = {k.lower(): v for k, v in headers.items()}
+        wid = h.get(ID_HEADER)
+        if self.webhook is None:
+            return AuthResult(False, "no registration secret configured", wid, 401)
+        try:
+            self.webhook.verify(body, h, json_parse=False)
+        except WebhookVerificationError as e:
+            return AuthResult(False, str(e), wid, 401)
+        if self.replay is not None and not self.replay.first_time(wid):  # type: ignore[arg-type]
+            return AuthResult(False, "repeated webhook-id", wid, 409)
+        return AuthResult(True, "ok", wid)
 
 
 ASGIApp = Callable[[dict, Callable[[], Awaitable[dict]], Callable[[dict], Awaitable[None]]], Awaitable[None]]
 
 
 class SimHoursAuthMiddleware:
-    """ASGI middleware: reads the raw body once, verifies it, then replays it to the inner app.
+    """ASGI middleware: reads the raw body once, verifies it, then replays the same bytes to the app.
 
-    Paths in `open_paths` (e.g. /health) are not checked.
+    Modes: `enforce` (default) rejects failed checks. `log` is a diagnostic opt-in that records the
+    result but serves the call anyway; it must not be used in a scored run. Paths in `open_paths`
+    (GET /health) are not checked; how Sim Hours health-checks the harness is still pending.
     """
 
     def __init__(
         self,
         app: ASGIApp,
         *,
-        secret: Callable[[], str | None],
-        mode: HmacMode,
-        max_skew_s: int = 300,
+        authenticator: Authenticator,
+        mode: HmacMode = HmacMode.ENFORCE,
         open_paths: frozenset[str] = frozenset({"/health"}),
         on_result: Callable[[AuthResult, dict[str, Any]], None] | None = None,
     ) -> None:
         self.app = app
-        self.secret = secret
+        self.auth = authenticator
         self.mode = mode
-        self.max_skew_s = max_skew_s
         self.open_paths = open_paths
         self.on_result = on_result
 
-    async def __call__(self, scope: dict, receive: Callable[[], Awaitable[dict]], send: Callable[[dict], Awaitable[None]]) -> None:
+    async def __call__(self, scope: dict, receive: Callable[[], Awaitable[dict]],
+                       send: Callable[[dict], Awaitable[None]]) -> None:
         if scope["type"] != "http" or scope.get("path") in self.open_paths:
             await self.app(scope, receive, send)
             return
@@ -144,33 +158,26 @@ class SimHoursAuthMiddleware:
         body = b"".join(chunks)
 
         headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers", [])}
-        result = verify(
-            self.secret(),
-            headers.get("authorization"),
-            headers.get(SIGNATURE_HEADER),
-            body,
-            max_skew_s=self.max_skew_s,
-        )
+        result = self.auth.check(headers, body)
         meta = {
             "method": scope.get("method"),
             "path": scope.get("path"),
             "body_len": len(body),
             "body_sha256": hashlib.sha256(body).hexdigest(),
+            "webhook_id": result.webhook_id,
             "has_signature": SIGNATURE_HEADER in headers,
-            "content_type": headers.get("content-type"),
+            "has_authorization": "authorization" in headers,  # recorded, never required
         }
-        log.info(
-            "auth check",
-            extra={"auth_ok": result.ok, "auth_reason": result.reason, "auth_mode": self.mode.value,
-                   "skew_s": result.skew_s, **meta},
-        )
+        log.info("auth check", extra={"auth_ok": result.ok, "auth_reason": result.reason,
+                                      "auth_mode": self.mode.value, **meta})
         if self.on_result is not None:
             self.on_result(result, meta)
 
         if not result.ok and self.mode is HmacMode.ENFORCE:
-            payload = json.dumps({"error": "unauthorized"}).encode()
-            await send({"type": "http.response.start", "status": 401,
-                        "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(payload)).encode())]})
+            payload = json.dumps({"error": "unauthorized" if result.status == 401 else "repeated webhook-id"}).encode()
+            await send({"type": "http.response.start", "status": result.status,
+                        "headers": [(b"content-type", b"application/json"),
+                                    (b"content-length", str(len(payload)).encode())]})
             await send({"type": "http.response.body", "body": payload})
             return
 
@@ -184,3 +191,9 @@ class SimHoursAuthMiddleware:
             return await receive()
 
         await self.app(scope, replay, send)
+
+
+def replay_guard_for(db_path: Path) -> ReplayGuard:
+    from vdh.store.db import connect
+
+    return ReplayGuard(connect(db_path, "harness", shared=True))

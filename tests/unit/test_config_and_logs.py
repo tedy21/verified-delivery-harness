@@ -36,7 +36,7 @@ def test_reads_simhours_names_from_env(monkeypatch):
 
 def test_defaults_are_safe():
     s = Settings()
-    assert s.vdh_hmac_mode is HmacMode.LOG
+    assert s.vdh_hmac_mode is HmacMode.ENFORCE  # official: reject unverified calls by default
     assert s.vdh_deliver_deadline_s == 60
     assert s.home == Path("var")
 

@@ -1,12 +1,11 @@
 """The front door: an MCP server exposing the four Factory contract v1 tools, plus GET /health.
 
-Transport (assumption, plan D1, to be confirmed by the real contract check): MCP streamable HTTP
-at /mcp, stateless, JSON responses. This matches what the Sim Hours reference states for its own
-MCP servers ("streamable HTTP, stateless, JSON responses. Only POST is served."), but the brief
-does not state the transport Sim Hours uses to call a harness.
+Transport: MCP Streamable HTTP (official clarification) at /mcp. Stateless with JSON responses is our
+choice, matching what the Sim Hours reference states for its own MCP servers; to be confirmed by the
+real contract check.
 
 The MCP SDK's DNS-rebinding Host check is turned off: behind a tunnel the Host header is the public
-name, and the front door is protected by the Bearer + HMAC check instead.
+name, and the front door is protected by Standard Webhooks verification instead.
 """
 
 from __future__ import annotations
@@ -23,7 +22,7 @@ from starlette.responses import JSONResponse
 
 from vdh import __version__
 from vdh.config import Settings
-from vdh.frontdoor.auth import AuthResult, SimHoursAuthMiddleware
+from vdh.frontdoor.auth import Authenticator, AuthResult, SimHoursAuthMiddleware, replay_guard_for
 from vdh.frontdoor.contract import Deliver, DescribeOut, SubmitOrder
 from vdh.orders.service import OrderService
 from vdh.traffic.deliver import DeliverService
@@ -88,7 +87,7 @@ def build_mcp(fd: FrontDoor) -> FastMCP:
 
 
 def build_app(fd: FrontDoor) -> Any:
-    """ASGI app: POST /mcp (the four tools, auth-checked) and GET /health (open)."""
+    """ASGI app: POST /mcp (the four tools, Standard Webhooks-verified) and GET /health (open)."""
     mcp = build_mcp(fd)
 
     @mcp.custom_route("/health", methods=["GET"])
@@ -97,11 +96,12 @@ def build_app(fd: FrontDoor) -> Any:
 
     app = mcp.streamable_http_app()  # carries the session-manager lifespan
     secret = fd.settings.vdh_registration_secret
+    authenticator = Authenticator(secret.get_secret_value() if secret else None,
+                                  replay_guard_for(fd.settings.harness_db_path))
     return SimHoursAuthMiddleware(
         app,
-        secret=lambda: secret.get_secret_value() if secret else None,
+        authenticator=authenticator,
         mode=fd.settings.vdh_hmac_mode,
-        max_skew_s=fd.settings.vdh_hmac_max_skew_s,
         on_result=lambda r, m: fd.auth_results.append((r, m)) if len(fd.auth_results) < 10000 else None,
     )
 

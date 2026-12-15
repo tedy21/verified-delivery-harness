@@ -17,8 +17,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class HmacMode(str, Enum):
-    LOG = "log"  # verify and record, but accept (until the contract check proves the format)
-    ENFORCE = "enforce"
+    ENFORCE = "enforce"  # default: reject calls that fail Standard Webhooks verification
+    LOG = "log"  # diagnostic only: record failures but serve the call; never for a scored run
 
 
 class Settings(BaseSettings):
@@ -35,9 +35,8 @@ class Settings(BaseSettings):
 
     # --- Harness settings ---
     vdh_home: Path | None = None  # defaults to SIMHOURS_WORKDIR, else ./var
-    vdh_registration_secret: SecretStr | None = None
-    vdh_hmac_mode: HmacMode = HmacMode.LOG
-    vdh_hmac_max_skew_s: int = 300
+    vdh_registration_secret: SecretStr | None = None  # whsec_<base64>, shown once by Sim Hours
+    vdh_hmac_mode: HmacMode = HmacMode.ENFORCE
     vdh_deliver_deadline_s: int = 60  # brief: 60 s unless the scenario says otherwise
     vdh_deadline_fraction: Decimal = Decimal("0.75")
     vdh_checks_dir: Path | None = None  # examiner-only; never handed to builders

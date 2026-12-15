@@ -42,7 +42,9 @@ def main(argv: list[str] | None = None) -> int:
         from vdh.frontdoor.server import build_app, create_front_door
 
         if settings.vdh_registration_secret is None:
-            log.warning("no registration secret configured: every call fails the auth check (accepted in log mode)")
+            log.warning("no registration secret configured: every call to /mcp is rejected (enforce mode)")
+        if settings.vdh_hmac_mode.value == "log":
+            log.warning("VDH_HMAC_MODE=log: failed signature checks are served anyway. Diagnostic only")
         app = build_app(create_front_door(settings))
         uvicorn.run(app, host=settings.vdh_host, port=settings.port, log_config=None, access_log=False)
         return 0

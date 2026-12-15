@@ -1,7 +1,7 @@
 """Checklist 2.5: local contract test against the MOCK Sim Hours driver (level L1).
 
 A real HTTP server (uvicorn) runs the front door; the mock driver calls it over MCP streamable HTTP
-with the contract's Bearer + HMAC headers. Passing here shows our server matches *our reading* of
+with Standard Webhooks headers (official clarification). Passing here shows our server matches *our reading* of
 the brief. It does not show Sim Hours compatibility: only the real contract check (L2) does.
 """
 
@@ -18,7 +18,9 @@ from mocks.simhours_driver import Driver, ToolError, contract_sequence, sample_o
 from vdh.config import HmacMode, Settings
 from vdh.frontdoor.server import build_app, create_front_door
 
-SECRET = "mock-registration-secret-xyz"
+import base64
+
+SECRET = "whsec_" + base64.b64encode(b"mock-registration-key-0123456789").decode()
 
 
 def free_port():
@@ -29,7 +31,7 @@ def free_port():
 
 @pytest.fixture
 def server(tmp_path, request):
-    mode = getattr(request, "param", HmacMode.LOG)
+    mode = getattr(request, "param", HmacMode.ENFORCE)
     settings = Settings(vdh_home=tmp_path, vdh_registration_secret=SECRET, vdh_hmac_mode=mode,
                         vdh_repo_url="https://example.invalid/harness")
     fd = create_front_door(settings)
@@ -86,20 +88,35 @@ def test_health_is_open(server):
     assert r.status_code == 200 and r.json()["ok"]
 
 
+@pytest.mark.parametrize("server", [HmacMode.LOG], indirect=True)
 def test_log_mode_records_bad_signature_but_serves(server):
     base, fd = server
     asyncio.run(Driver(base + "/mcp", SECRET, tamper=True).call("describe"))
-    assert any(r.reason == "signature mismatch" for r, _ in fd.auth_results)
+    assert any(r.reason == "No matching signature found" for r, _ in fd.auth_results)
 
 
-@pytest.mark.parametrize("server", [HmacMode.ENFORCE], indirect=True)
-def test_enforce_mode(server):
+def test_enforce_rejects_each_fault_for_its_reason(server):
     base, fd = server
-    assert asyncio.run(Driver(base + "/mcp", SECRET).call("describe"))["contract_version"] == "1"
-    for bad in (dict(tamper=True), dict(clock_offset_s=-3600), dict(bearer="wrong")):
+    other = "whsec_" + base64.b64encode(b"some-other-key-some-other-key-00").decode()
+    for bad in (dict(tamper=True), dict(clock_offset_s=-3600), dict(clock_offset_s=3600), dict(sign_with=other)):
         with pytest.raises(BaseException):
             asyncio.run(Driver(base + "/mcp", SECRET, **bad).call("describe"))
     reasons = {r.reason for r, _ in fd.auth_results if not r.ok}
-    assert {"signature mismatch", "stale or future timestamp", "bearer token missing or wrong"} <= reasons
-    r = httpx.post(base + "/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+    assert {"No matching signature found", "Message timestamp too old", "Message timestamp too new"} <= reasons
+    r = httpx.post(base + "/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+                   headers={"Authorization": f"Bearer {SECRET}"})  # a Bearer token alone is not authentication
     assert r.status_code == 401
+
+
+def test_enforce_rejects_repeated_webhook_id(server):
+    base, fd = server
+    with pytest.raises(BaseException):
+        # The MCP client sends several HTTP requests per call; re-using one id fails the second.
+        asyncio.run(Driver(base + "/mcp", SECRET, fixed_id="msg_same").call("describe"))
+    assert any(r.reason == "repeated webhook-id" for r, _ in fd.auth_results)
+
+
+def test_no_bearer_token_is_sent_or_needed(server):
+    base, fd = server
+    asyncio.run(Driver(base + "/mcp", SECRET).call("describe"))
+    assert all(not m["has_authorization"] for _, m in fd.auth_results)

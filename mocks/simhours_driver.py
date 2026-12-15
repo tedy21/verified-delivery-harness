@@ -1,8 +1,9 @@
 """MOCK Sim Hours driver (verification level L1). Not Sim Hours, and never evidence of compatibility.
 
-It plays the Sim Hours side of Factory contract v1 as the brief describes it: an MCP client that
-signs every call with `Authorization: Bearer <secret>` and
-`X-SimHours-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>`, then calls
+It plays the Sim Hours side of Factory contract v1: an MCP (Streamable HTTP) client that signs every
+HTTP request as a Standard Webhook (official clarification): headers `webhook-id`,
+`webhook-timestamp`, `webhook-signature: v1,<base64 HMAC-SHA256 of "{id}.{timestamp}.{raw body}">`,
+keyed with the base64-decoded part of the `whsec_` secret. No Bearer token is sent. It then calls
 describe, submit_order, order_status and deliver.
 
 Everything about the wire format that the brief does not state (transport, how a JSON-RPC body is
@@ -20,6 +21,7 @@ import json
 import sys
 import time
 import uuid
+from datetime import datetime, timezone
 from collections.abc import Generator
 from typing import Any
 
@@ -27,26 +29,35 @@ import httpx
 from mcp import ClientSession
 from mcp.client.streamable_http import streamablehttp_client
 
-from vdh.frontdoor.auth import SIGNATURE_HEADER, sign
+from standardwebhooks import Webhook
+
+from vdh.frontdoor.auth import ID_HEADER, SIGNATURE_HEADER, TIMESTAMP_HEADER
 
 
 class SimHoursSigner(httpx.Auth):
-    """Adds the contract's Bearer and signature headers to each request, over the exact body bytes."""
+    """Signs each request as a Standard Webhook over the exact body bytes the client sends.
+
+    Fault options for tests: `clock_offset_s` (stale/future timestamp), `tamper` (sign different
+    bytes than are sent), `fixed_id` (re-use one webhook-id), `sign_with` (a different secret).
+    """
 
     requires_request_body = True
 
-    def __init__(self, secret: str, *, clock_offset_s: int = 0, tamper: bool = False, bearer: str | None = None):
-        self.secret = secret
+    def __init__(self, secret: str, *, clock_offset_s: int = 0, tamper: bool = False,
+                 fixed_id: str | None = None, sign_with: str | None = None) -> None:
+        self.webhook = Webhook(sign_with or secret)
         self.clock_offset_s = clock_offset_s
         self.tamper = tamper
-        self.bearer = secret if bearer is None else bearer
+        self.fixed_id = fixed_id
 
     def auth_flow(self, request: httpx.Request) -> Generator[httpx.Request, httpx.Response, None]:
         body = request.content
-        t = int(time.time()) + self.clock_offset_s
-        header = sign(self.secret, body + (b" " if self.tamper else b""), t)
-        request.headers["Authorization"] = f"Bearer {self.bearer}"
-        request.headers[SIGNATURE_HEADER] = header
+        ts = int(time.time()) + self.clock_offset_s
+        wid = self.fixed_id or f"msg_{uuid.uuid4().hex}"
+        signed = body + (b" " if self.tamper else b"")
+        request.headers[ID_HEADER] = wid
+        request.headers[TIMESTAMP_HEADER] = str(ts)
+        request.headers[SIGNATURE_HEADER] = self.webhook.sign(wid, datetime.fromtimestamp(ts, tz=timezone.utc), signed)
         yield request
 
 

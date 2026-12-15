@@ -24,8 +24,10 @@ def test_harness_and_product_schemas(tmp_path):
 
 def test_migrations_idempotent(tmp_path):
     conn = connect(tmp_path / "h.db", "harness")
+    applied = [r[0] for r in conn.execute("SELECT version FROM schema_migrations ORDER BY version")]
+    assert applied == [1, 2]
     assert apply_migrations(conn, "harness") == []
-    assert conn.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0] == 1
+    assert conn.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0] == 2
 
 
 def test_wrong_kind_refused(tmp_path):
@@ -48,7 +50,7 @@ def test_concurrent_first_open_migrates_once(tmp_path):
     [t.join() for t in ts]
     assert errors == []
     c = connect(tmp_path / "h.db", "harness")
-    assert c.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0] == 1
+    assert [r[0] for r in c.execute("SELECT version FROM schema_migrations ORDER BY version")] == [1, 2]
 
 
 def test_transaction_rolls_back(tmp_path):

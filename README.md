@@ -5,7 +5,7 @@ checked app, and serves that app's live traffic through a front door that implem
 Factory contract v1.
 
 **Status:** early build. Built so far: storage, ledger, delivery idempotency and the front door
-(the four contract tools with Bearer + HMAC checking). The world client, discovery, build stages,
+(the four contract tools, with Standard Webhooks signature verification). The world client, discovery, build stages,
 examiner, gate and deployment are not built yet. The front door has been tested only against our own
 mock of Sim Hours; it has **not** yet passed the real Sim Hours contract check.
 
@@ -24,11 +24,11 @@ uv run vdh init-db       # create or migrate the harness database under $VDH_HOM
 Serve the front door (POST `/mcp`, GET `/health`) on `$PORT`:
 
 ```bash
-VDH_REGISTRATION_SECRET=... uv run vdh serve
-uv run python -m mocks.simhours_driver --url http://127.0.0.1:8080/mcp --secret ...   # local mock check
+VDH_REGISTRATION_SECRET=whsec_... uv run vdh serve
+uv run python -m mocks.simhours_driver --url http://127.0.0.1:8080/mcp --secret whsec_...   # local mock check
 ```
 
-`VDH_HMAC_MODE=log` (default) records failed signature checks but serves the call; `enforce` rejects it with 401.
+Incoming calls are verified as [Standard Webhooks](https://www.standardwebhooks.com/) (`webhook-id`, `webhook-timestamp`, `webhook-signature`) with the `whsec_` registration secret; a repeated `webhook-id` or a timestamp more than 300 s off is rejected. `VDH_HMAC_MODE=enforce` is the default; `log` is for diagnosis only.
 
 ## Registered coding harnesses and models
 
@@ -44,7 +44,7 @@ src/vdh/store/migrations/      harness and product schemas
 src/vdh/ledger/                append-only JSONL evidence ledger and its record schemas
 src/vdh/traffic/delivery_store.py   request_id idempotency for deliver
 src/vdh/traffic/deliver.py     the deliver tool: dedupe, deadline budget, version attribution
-src/vdh/frontdoor/             MCP server (four tools), Bearer + HMAC middleware, contract shapes
+src/vdh/frontdoor/             MCP server (four tools), Standard Webhooks middleware, contract shapes
 src/vdh/orders/service.py      submit_order / order_status
 mocks/simhours_driver.py       a MOCK of the Sim Hours caller, for local tests only
 tests/unit, tests/failure, tests/integration   unit, crash and local front-door tests
@@ -57,6 +57,7 @@ tests/unit, tests/failure, tests/integration   unit, crash and local front-door 
 | Pydantic, pydantic-settings | pydantic.dev | MIT | — |
 | pytest, pytest-asyncio | pytest.org | MIT / Apache-2.0 | — |
 | MCP Python SDK (`mcp` 1.x) | modelcontextprotocol.io | MIT | — |
+| `standardwebhooks` (signature verification) | standardwebhooks.com | MIT | the replay guard and middleware around it are ours |
 | Starlette, Uvicorn, HTTPX | encode.io | BSD-3-Clause | — |
 | SQLite (Python stdlib `sqlite3`) | sqlite.org | public domain | — |
 
