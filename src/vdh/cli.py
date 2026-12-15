@@ -39,13 +39,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "serve":
         import uvicorn
 
-        from vdh.frontdoor.server import build_app, create_front_door
+        from vdh.frontdoor.server import build_app
 
         if settings.vdh_registration_secret is None:
             log.warning("no registration secret configured: every call to /mcp is rejected (enforce mode)")
         if settings.vdh_hmac_mode.value == "log":
             log.warning("VDH_HMAC_MODE=log: failed signature checks are served anyway. Diagnostic only")
-        app = build_app(create_front_door(settings))
+        from vdh.pipeline.halden import create_halden_front_door
+
+        app = build_app(create_halden_front_door(settings))
         uvicorn.run(app, host=settings.vdh_host, port=settings.port, log_config=None, access_log=False)
         return 0
     return 2
