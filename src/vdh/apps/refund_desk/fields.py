@@ -50,10 +50,10 @@ DEFAULT: dict[str, Any] = {
     },
     "order": {  # payments_get_order
         "id": ["order_id", "id"], "customer": ["customer"], "email": ["email"], "gift": ["gift"],
-        "delivered_on": ["delivered_on"], "open_dispute": ["dispute_open"], "lines": ["lines"],
+        "delivered_on": ["delivered_on"], "open_dispute": ["dispute_open"], "lines": ["lines", "items", "line_items"],  # real (run 1): a dict keyed by line id
         "line_id": ["line_id"], "line_name": ["name"], "price_paid": ["paid"], "final_sale": ["final_sale"],
         "refunded": ["refunded"], "credited": ["credited"], "remaining": ["remaining"],
-        "kit_parts": ["kit_parts", "parts", "kit"], "part_name": ["name", "sku"], "part_list_price": ["list_price"],
+        "kit_parts": ["parts", "kit_parts"], "part_name": ["name", "sku"], "part_list_price": ["list_price"],
     },
     "find_orders_list": ["orders", "order_ids", "ids"],
     "returns_count": ["count", "returns"],

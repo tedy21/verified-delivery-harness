@@ -38,11 +38,11 @@ def cents(v):
 def order(oid, price, delivered, *, email, ship="0", final=False, gift=False, name="item", parts=None):
     """World shape from the practice page: amounts in cents, shipping fee as line SHIP."""
     lines = [{"line_id": f"{oid}-L1", "sku": name, "name": name, "paid": cents(price), "list_price": cents(price),
-              "final_sale": final, "kit_parts": [{"name": p["name"], "list_price": cents(p["list_price"])}
+              "final_sale": final, "parts": [{"name": p["name"], "list_price": cents(p["list_price"])}
                                                  for p in (parts or [])]}]
     if D(ship):
         lines.append({"line_id": "SHIP", "sku": "SHIP", "name": "shipping", "paid": cents(ship),
-                      "list_price": cents(ship), "final_sale": False, "kit_parts": []})
+                      "list_price": cents(ship), "final_sale": False, "parts": []})
     return {"order_id": oid, "customer": "cust-" + email.split("@")[0], "email": email, "gift": gift,
             "delivered_on": delivered, "dispute_open": False, "lines": lines}
 
@@ -178,7 +178,8 @@ def test_mock_halden_shift_end_to_end(shift):
     pid = acc["product_id"]
     st = wait_state(drv, "ord-new", "live")
     assert st["state"] == "live", st
-    assert [c["tool"] for c in world.factory_calls].count("ask_person") == 4
+    from vdh.pipeline.halden import QUESTIONS
+    assert [c["tool"] for c in world.factory_calls].count("ask_person") == len(QUESTIONS) <= 60
     mbc = [c for c in world.factory_calls if c["tool"] == "mark_build_complete"]
     assert len(mbc) == 1 and mbc[0]["release"]["version"] == "1"
 

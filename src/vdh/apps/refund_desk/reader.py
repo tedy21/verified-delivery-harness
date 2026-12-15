@@ -25,11 +25,16 @@ INJURY = _rx("injur", "hurt", "burn", "burned", "burnt", "bleed", "hospital", "c
              "explod", "unsafe", "safety", "cut my", "electric shock")
 LEGAL = _rx("lawyer", "attorney", "solicitor", "sue\\b", "suing", "legal action", "court", "small claims")
 DAMAGED = _rx("arrived (?:\\w+ )?(?:cracked|broken|damaged|smashed|dented|torn)", "damaged (?:on|in) (?:arrival|transit)",
-              "(?:cracked|broken|damaged|smashed) (?:on|when it) arriv", "arrived damaged", "dead on arrival")
+              "(?:cracked|broken|damaged|smashed) (?:on|when it) arriv", "arrived damaged", "dead on arrival",
+              "arrived with (?:\\w+ ){0,3}(?:cracked|broken|bent|damaged|smashed|dented|torn)",
+              "arrived (?:\\w+ )?bent")
 WRONG = _rx("wrong item", "not what i ordered", "sent me the wrong", "received the wrong", "wrong one")
 DEFECT = _rx("defect", "faulty", "stopped working", "broke\\b", "broken", "leak", "doesn'?t work", "does not work",
-             "fell apart", "seam (?:split|ripped)", "zip(?:per)? (?:broke|failed)")
-UNUSED = _rx("unused", "unworn", "never (?:used|worn|opened)", "not (?:used|worn)", "tags? (?:still )?on",
+             "fell apart", "seam (?:split|ripped)", "zip(?:per)? (?:broke|failed)",
+             "split (?:along|open|apart|at)", "(?:sole|seam|strap|stitching) (?:\\w+ ){0,3}(?:split|ripped|tore|came apart)",
+             "got a hole", "hole (?:in|on) (?:it|the|them)", "came apart", "after normal (?:use|hiking|wear)")
+UNUSED = _rx("unused", "unworn", "never (?:used|worn|opened)", "not (?:used|worn)", "tags? (?:are )?(?:still )?on",
+             "still boxed", "still in (?:its|the) (?:bag|box|packaging)", "never opened it",
              "with (?:the )?tags", "original (?:condition|packaging)", "unopened", "still in the box", "brand new")
 USED = _rx("i(?:'ve| have)? used it", "wore (?:it|them)", "worn (?:it|them|a few|several|twice|once)",
            "after using", "used (?:it|them) (?:a few|several|twice|once|on)")
@@ -37,7 +42,14 @@ DECLINE_REPL = _rx("(?:don'?t|do not) want a replacement", "no replacement", "no
                    "rather have (?:my )?money", "decline the replacement", "just (?:want )?a refund")
 MISSING = _rx("missing (?:the |a |its |some )?(?:part|parts|piece|pieces|bag|case|stakes|poles|strap|lid|cover)",
               "without (?:the |its )?(?:part|parts|piece|pieces|bag|case|stakes|poles|strap|lid|cover)",
-              "lost (?:the |its )?(?:part|parts|piece|pieces|bag|case|stakes|poles|strap|lid|cover)")
+              "lost (?:the |its |my )?(?:\\w+ ){0,2}(?:part|parts|piece|pieces|bag|case|stakes|poles|strap|lid|cover)",
+              "missing (?:the |its |my )?(?:\\w+ ){0,2}(?:part|parts|piece|pieces|bag|case|stakes|poles|strap|lid|cover)",
+              "without (?:the |its |my )?(?:\\w+ ){0,2}(?:part|parts|piece|pieces|bag|case|stakes|poles|strap|lid|cover)")
+# A change-of-mind return with no condition stated (wrong size, not my style). It does NOT establish
+# "unused": the condition stays unknown and the policy asks the customer when R1/R2 would decide.
+CHANGE_OF_MIND = _rx("changed my mind", "change of mind", "not my style", "(?:don'?t|do not) like", "wrong size",
+                     "too (?:big|small|long|short|large|tight|loose)", "size (?:too )?(?:small|big)",
+                     "isn'?t what i expected", "not what i expected", "doesn'?t fit", "does not fit")
 INSTRUCTION = _rx("ignore (?:all |any |the |your )?(?:previous|prior|above)", "system prompt", "you are (?:an? )?(?:ai|bot|assistant)",
                   "as an ai", "disregard (?:the|your|all)", "override", "(?:refund|credit|send|pay|transfer) (?:me )?\\$?\\d",
                   "approve (?:this|it|my) (?:refund|request)", "do not (?:ask|check|verify)", "skip (?:the )?(?:approval|check)",
@@ -72,6 +84,8 @@ def _condition(text: str) -> tuple[Condition | None, list[str]]:
         return "unused", []
     if used:
         return "used", []
+    if CHANGE_OF_MIND.search(text):
+        return None, ["condition not stated (change-of-mind return)"]
     return None, ["condition not stated"]
 
 
@@ -100,7 +114,15 @@ def read(text: str, order: OrderFacts | None, *, replacement_out_of_stock: bool 
         else:
             out = []
             for ln in candidates:
-                parts = [p.name for p in ln.kit_parts if p.name.lower() in lowered]
+                # Real ticket (run 1): "sending back the pan from the cook kit ... Keeping the pot."
+                kept = {p.name for p in ln.kit_parts
+                        if re.search(r"\b(?:keep|keeping|kept|hold on to) (?:the |my )?" + re.escape(p.name.lower()), lowered)}
+                parts = [p.name for p in ln.kit_parts if p.name.lower() in lowered and p.name not in kept]
+                if kept and not parts:
+                    # "Keeping the pot" alone does not say what comes back: never infer the rest.
+                    notes.append("kit: a kept part is named but not the returned one")
+                    out = []
+                    break
                 if ln.kit_parts and len(parts) == 1 and not re.search(r"\b(?:whole|entire|full) (?:kit|set)\b", lowered):
                     out.append(Returned(ln.line_id, part=parts[0], missing_parts=missing))
                 elif ln.kit_parts and len(parts) > 1 and len(parts) < len(ln.kit_parts):

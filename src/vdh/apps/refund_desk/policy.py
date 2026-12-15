@@ -166,8 +166,10 @@ def decide(order: OrderFacts | None, ticket: TicketFacts, *, opened: date, recen
     if recent_returns > policy.max_recent_returns:
         return Decision("hand_to_person", ("R11",),
                         f"{recent_returns} returns in the last {policy.recent_days} days", status="with_person")
-    if not ticket.returned or ticket.condition is None:
-        return Decision("hand_to_person", (), "could not tell which items or their condition", status="with_person")
+    if not ticket.returned:
+        return Decision("hand_to_person", (), "could not tell which items are returned", status="with_person")
+    # condition None = not stated. Rules that do not depend on it (R4 final sale, R8 gifts; brief E7 states
+    # no condition) still apply; where R1/R2 would decide ("Unused items in original condition"), ask.
 
     by_id = {ln.line_id: ln for ln in order.lines}
     if any(r.line_id not in by_id for r in ticket.returned):
@@ -218,7 +220,10 @@ def decide(order: OrderFacts | None, ticket: TicketFacts, *, opened: date, recen
 
     if any(ln.final_sale for ln in lines):
         return Decision("decline", ("R4",), "final sale, not defective", lines=line_ids)
-    if ticket.condition != "unused":
+    if ticket.condition is None and not order.gift:
+        return Decision("ask_customer", ("R1", "R2"), "condition not stated; asked whether the item is unused",
+                        status="waiting_on_customer", lines=line_ids)
+    if ticket.condition not in ("unused", None):
         return Decision("decline", ("R1", "R2"), "only unused items can be returned unless defective",
                         lines=line_ids)
 

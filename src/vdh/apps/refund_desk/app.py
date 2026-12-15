@@ -97,6 +97,31 @@ class Ctx:
     vt: datetime
 
 
+def shape_of(v: Any, depth: int = 0) -> Any:
+    """Keys and types only (never values): safe to log and to put in a note."""
+    if isinstance(v, dict) and depth < 3:
+        return {k: shape_of(x, depth + 1) for k, x in list(v.items())[:25]}
+    if isinstance(v, list):
+        return [shape_of(v[0], depth + 1)] if v and depth < 3 else []
+    return type(v).__name__
+
+
+def unwrap_order(raw: dict[str, Any], line_paths: list[Any]) -> dict[str, Any]:
+    """Real run (15 Dec): payments_get_order had no top-level `lines`. Like helpdesk_get_ticket's
+    {ticket_id, ticket, ...}, the order sits one level down; take the first nested object that has
+    the lines, merged under the outer keys it lacks (so order_id and friends are still found)."""
+    if F.pick_opt(raw, line_paths) is not None:
+        return raw
+    for k in ("order", "data", "result"):
+        inner = raw.get(k)
+        if isinstance(inner, dict) and F.pick_opt(inner, line_paths) is not None:
+            return {**{kk: vv for kk, vv in raw.items() if kk != k}, **inner}
+    for inner in raw.values():
+        if isinstance(inner, dict) and F.pick_opt(inner, line_paths) is not None:
+            return {**raw, **inner}
+    return raw
+
+
 class RefundDeskApp:
     def __init__(self, *, version: str, commit: str, mold: Mold, world: Any, conn: sqlite3.Connection,
                  product_id: str, fmap: dict[str, Any] | None = None,
@@ -259,10 +284,14 @@ class RefundDeskApp:
                     break
         if raw is None:
             return None, None
+        self._last_order_shape = shape_of(raw)
+        raw = unwrap_order(raw, self.fmap["order"]["lines"])
         o, ship = self.fmap["order"], self.fmap.get("ship_line", "SHIP")
         cash = lambda v: F.from_world(self.fmap, v)  # noqa: E731
         lines, shipping_fee = [], Decimal("0")
-        for ln in F.pick(raw, o["lines"], "order lines"):
+        lines_raw = F.pick(raw, o["lines"], "order lines")
+        # Real payments_get_order (run 1): {"order": {..., "lines": {"L1": {...}, "SHIP": {...}}}}
+        for ln in (lines_raw.values() if isinstance(lines_raw, dict) else lines_raw):
             lid = str(F.pick(ln, o["line_id"], "line id"))
             paid = cash(F.pick(ln, o["price_paid"], "price paid"))
             rem = F.pick_opt(ln, o["remaining"])
@@ -290,7 +319,10 @@ class RefundDeskApp:
         try:
             order, _ = await self._order(ticket)
         except F.FieldMissing as e:
-            await self._to_person(tid, f"order data not readable: {e}")
+            # Record the real shape (keys only, no values) so the next run's evidence shows it.
+            log.warning("order data not readable", extra={"ticket_id": tid, "error": str(e),
+                                                         "order_shape": getattr(self, "_last_order_shape", None)})
+            await self._to_person(tid, f"order data not readable: {e}; shape {getattr(self, '_last_order_shape', '?')}")
             self._finish_ticket(tid, "with_person", {"summary": "order unreadable"}, policy.name)
             return {"status": "handled", "summary": "handed to a person: order data not readable"}
         # R9: a matching email counts as identification only if it matches the order.
@@ -346,7 +378,10 @@ class RefundDeskApp:
             return {"status": "handled", "summary": summary["summary"]}
         if d.kind in ("decline", "ask_customer", "offer_credit_or_exchange"):
             text = {"decline": f"We can't accept this return: {d.reason} ({', '.join(d.rules)}).",
-                    "ask_customer": "Please send your order number or the email address used for the order (R9).",
+                    "ask_customer": ("Please send your order number or the email address used for the order (R9)."
+                                     if "R9" in d.rules else
+                                     "Is the item unused and in its original condition? Refunds and late-return "
+                                     "credit apply to unused items only (R1, R2)."),
                     "offer_credit_or_exchange": f"This return is past the refund window, so we can offer store "
                                                 f"credit of ${d.amount} or an exchange ({', '.join(d.rules)}). "
                                                 f"Which would you prefer?"}[d.kind]

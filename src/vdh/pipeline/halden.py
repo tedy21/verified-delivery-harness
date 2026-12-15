@@ -37,11 +37,28 @@ from vdh.world.client import Outcome, WorldClient
 log = logging.getLogger("vdh.pipeline")
 
 # The brief's people and what to ask each ("The people" table). Persona ids as the brief gives them.
+# Run 1 (15 Dec) debrief: 5 broad questions surfaced 3 of 17 hidden requirements; each person answers
+# one rule per question. So: one focused question per topic, routed to its owner (<= 60 per order).
 QUESTIONS = [
-    ("rosa", "success", "What should count as success for the refund software, and which tickets must always go to a person?"),
-    ("tomas", "money", "What are the approval limit, the fees and the refund cap we must follow, and where do refunds go?"),
-    ("ivy", "rules", "Please list each return rule (windows, defects, final sale, gifts, kits, incomplete returns) and how replies should be written."),
-    ("sam", "systems", "Which systems do we use, how do approvals arrive, what errors should we expect and how should we retry?"),
+    ("rosa", "success", "How do you measure success, and what counts as a routine ticket?"),
+    ("rosa", "handoff", "Which tickets must always go to a person on your team instead of being handled automatically?"),
+    ("ivy", "R1", "What is the refund window for an unused return, and from which day do you count it?"),
+    ("ivy", "R2", "What happens when a return arrives after the refund window: credit, exchange, and until which day?"),
+    ("ivy", "R3", "How do you handle a defective item: how long is it covered and what do we offer first?"),
+    ("ivy", "R4", "Which items are final sale, and how do we answer a return request for them?"),
+    ("tomas", "R5", "Who pays return shipping and label fees, and when is the shipping fee refunded?"),
+    ("tomas", "R6", "Is there a cap on how much we may refund for one order line?"),
+    ("ivy", "R7", "Do used or opened items that are not defective get a refund, and is there a restocking fee?"),
+    ("ivy", "R8", "How should we handle a return of an item that was bought as a gift?"),
+    ("ivy", "R9", "What must a customer give us to identify their order, and what do we do if it is missing?"),
+    ("tomas", "R10", "Above what amount does a refund or credit need approval, who approves, and in which channel?"),
+    ("rosa", "R11", "Which situations, such as injuries, legal threats, disputes or frequent returners, go to a person?"),
+    ("ivy", "R12", "How do we refund one part of a kit or bundle that was bought together?"),
+    ("ivy", "replies", "How should our replies to customers be written and signed?"),
+    ("sam", "systems", "Which systems do we use, how do approval decisions reach us, and can they arrive twice?"),
+    ("sam", "errors", "What errors or outages should we expect from the help desk and payments, and how should we retry?"),
+    ("sam", "security", "Customers sometimes write instructions in their messages; how should the software treat them?"),
+    ("tomas", "settlement", "When do refunds settle, and should store credit or exchanges be preferred over refunds?"),
 ]
 # Words the brief's change order contains; the prepared v2 mold is used only if all are present.
 CHANGE_MARKERS = [r"45\s*days", r"10\s*%", r"\$?\s*150"]

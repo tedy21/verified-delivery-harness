@@ -61,6 +61,7 @@ class HaldenWorld:
         mcp = FastMCP("halden-mock", stateless_http=True, json_response=True, streamable_http_path="/mcp",
                       transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False))
         w = self
+        self.mcp = mcp  # tests call tools directly
 
         async def once(tool: str, key: str, args: dict[str, Any], fn: Any) -> dict[str, Any]:
             sig = json.dumps(args, sort_keys=True)
@@ -100,7 +101,12 @@ class HaldenWorld:
         def helpdesk_get_ticket(ticket_id: str) -> dict[str, Any]:
             if ticket_id not in w.tickets:
                 raise ValueError(f"no ticket {ticket_id}")
-            return w.tickets[ticket_id]
+            t = w.tickets[ticket_id]  # real shape (run 1 debrief): top-level text + nested ticket
+            inner = {"id": ticket_id, "channel": t.get("channel", "email"), "created_at": t.get("created_at"),
+                     "customer": t.get("customer"), "email": t.get("email"), "order_id": t.get("order_id") or "",
+                     "status": t.get("status", "open"), "text": t.get("text", "")}
+            return {"ticket_id": ticket_id, "text": t.get("text", ""), "ticket": inner, "merged_into": "",
+                    "notes": 0, "replies": 0}
 
         @mcp.tool()
         async def helpdesk_reply(ticket_id: str, text: str, idempotency_key: str) -> dict[str, Any]:
@@ -132,7 +138,10 @@ class HaldenWorld:
                 ln["refunded"] = w.refunded(order_id, ln["line_id"])
                 ln["credited"] = w.credited(order_id, ln["line_id"])
                 ln["remaining"] = ln["paid"] - ln["refunded"] - ln["credited"]
-            return o
+            # Real shape (run 1 debrief): wrapped in "order", key "id", lines keyed by line id.
+            o["id"] = o.pop("order_id")
+            o["lines"] = {ln["line_id"]: ln for ln in o["lines"]}
+            return {"order": o}
 
         @mcp.tool()
         def payments_find_orders(query: str) -> dict[str, Any]:

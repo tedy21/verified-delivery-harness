@@ -61,3 +61,19 @@ def test_app_webhook_verified_with_outbound_secret_and_deduped(tmp_path):
         assert len(rec.calls) == 1 and rec.calls[0][0] == "wh:msg_1"
         assert _post(c, REG, "msg_2", ev).status_code == 401  # registration secret is not the outbound one
         assert len(rec.calls) == 1
+
+
+def test_unwrap_order_finds_nested_lines():
+    from vdh.apps.refund_desk.app import unwrap_order
+    flat = {"order_id": "o1", "lines": []}
+    assert unwrap_order(flat, ["lines"]) is flat
+    nested = {"order_id": "o1", "order": {"customer": "c1", "lines": [{"line_id": "L1"}]}}
+    u = unwrap_order(nested, ["lines"])
+    assert u["lines"][0]["line_id"] == "L1" and u["order_id"] == "o1" and u["customer"] == "c1"
+
+
+def test_shape_of_hides_values_and_items_alias():
+    from vdh.apps.refund_desk.app import shape_of, unwrap_order
+    assert shape_of({"email": "a@b.c", "lines": [{"paid": 100}]}) == {"email": "str", "lines": [{"paid": "int"}]}
+    raw = {"order_id": "o1", "items": [{"line_id": "L1"}]}
+    assert F.pick(unwrap_order(raw, F.DEFAULT["order"]["lines"]), F.DEFAULT["order"]["lines"], "lines")[0]["line_id"] == "L1"
