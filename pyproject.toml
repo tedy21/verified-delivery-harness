@@ -7,9 +7,11 @@ requires-python = ">=3.12"
 # Dependencies are added in the phase that first uses them (plan P1: mcp, httpx, uvicorn, ... arrive with P2/P3).
 dependencies = [
     "httpx>=0.29.0",
+    "jsonschema>=4.26.0",
     "mcp>=1.20,<2",
     "pydantic>=2.7",
     "pydantic-settings>=2.3",
+    "pyyaml>=6.0.5",
     "standardwebhooks>=1.4.2",
     "starlette>=1.10.0",
     "uvicorn>=0.57.0",
