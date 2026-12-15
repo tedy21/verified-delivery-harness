@@ -54,7 +54,8 @@ class OrderSecrets:
 
     def put(self, order_id: str, world: dict[str, Any], model_gateway: dict[str, Any] | None) -> None:
         self._by_order[order_id] = {"world": world, "model_gateway": model_gateway}
-        for v in (world.get("factory_token"), world.get("app_token")):
+        for v in (world.get("factory_token"), world.get("app_token"), world.get("webhook_secret"),
+                  world.get("inbound_secret")):
             SECRETS.add(v if isinstance(v, str) else None)
         if model_gateway:
             for k, v in model_gateway.items():
@@ -63,6 +64,20 @@ class OrderSecrets:
 
     def get(self, order_id: str) -> dict[str, Any] | None:
         return self._by_order.get(order_id)
+
+    def webhook_secret(self, product_id: str) -> str | None:
+        """The newest order's world.webhook_secret for a product (order_id is the product id by default)."""
+        for oid, v in reversed(list(self._by_order.items())):
+            if v.get("product_id", oid) == product_id and v["world"].get("webhook_secret"):
+                return v["world"]["webhook_secret"]
+        return None
+
+
+def _version(release_json: str | None) -> str | None:
+    if not release_json:
+        return None
+    r = json.loads(release_json)
+    return str(r.get("version")) if isinstance(r, dict) and r.get("version") is not None else None
 
 
 PipelineRunner = Callable[[str], Awaitable[None]]
@@ -180,7 +195,7 @@ class OrderService:
         if row is None:
             raise OrderError(f"unknown order_id {order_id}")
         return OrderStatusOut(state=row["state"], stage=row["stage"], note=row["note"],
-                              release=json.loads(row["release_json"]) if row["release_json"] else None)
+                              release=_version(row["release_json"]))
 
     async def drain(self) -> None:
         if self._tasks:

@@ -1,7 +1,8 @@
 """MOCK Halden Trail world (verification level L1). Not Sim Hours, not its schemas.
 
-Tool NAMES come from the brief ("The services"); argument and field NAMES are ours and match
-src/vdh/apps/refund_desk/fields.py, which is unverified until the contract check. This world exists to
+Tool and argument NAMES copy the Sim Hours practice-run page (15 Dec 2026): amounts in cents, the
+shipping fee as line SHIP, refunds refused above a line's remaining amount (exceeds_remaining). Response
+JSON keys are our reading of that page's descriptions (BLOCKERS FM-1). This world exists to
 test the app's behaviour end to end: exactly-once money, approvals arriving twice, the help-desk
 outage, ambiguous refunds, the per-line cap (payments_refund refuses more than the line's remaining
 paid amount, as the brief says), and the change order.
@@ -32,7 +33,7 @@ class HaldenWorld:
     faults: Faults = field(default_factory=Faults)
     tickets: dict[str, dict[str, Any]] = field(default_factory=dict)
     orders: dict[str, dict[str, Any]] = field(default_factory=dict)
-    returns_by_email: dict[str, int] = field(default_factory=dict)
+    returns_by_customer: dict[str, int] = field(default_factory=dict)
     out_of_stock: set[str] = field(default_factory=set)  # line ids
     money: list[dict[str, Any]] = field(default_factory=list)  # every refund/credit applied
     replies: dict[str, list[str]] = field(default_factory=dict)
@@ -46,9 +47,15 @@ class HaldenWorld:
     _keys: dict[str, tuple[str, str]] = field(default_factory=dict)
     _ids: Any = field(default_factory=lambda: itertools.count(1))
 
-    def refunded(self, order_id: str, line_id: str | None) -> Decimal:
-        return sum((Decimal(m["amount"]) for m in self.money
-                    if m["order_id"] == order_id and m["line_id"] == line_id and m["kind"] == "refund"), Decimal("0"))
+    def _sum(self, kind: str, order_id: str, line_id: str) -> int:
+        return sum(m["amount"] for m in self.money
+                   if m["order_id"] == order_id and m["line_id"] == line_id and m["kind"] == kind)
+
+    def refunded(self, order_id: str, line_id: str) -> int:
+        return self._sum("refund", order_id, line_id)
+
+    def credited(self, order_id: str, line_id: str) -> int:
+        return self._sum("credit", order_id, line_id)
 
     def build(self) -> Any:
         mcp = FastMCP("halden-mock", stateless_http=True, json_response=True, streamable_http_path="/mcp",
@@ -96,25 +103,25 @@ class HaldenWorld:
             return w.tickets[ticket_id]
 
         @mcp.tool()
-        async def helpdesk_reply(ticket_id: str, body: str, idempotency_key: str) -> dict[str, Any]:
-            return await once("helpdesk_reply", idempotency_key, {"ticket_id": ticket_id, "body": body},
-                              lambda: (w.replies.setdefault(ticket_id, []).append(body), {"ok": True})[1])
+        async def helpdesk_reply(ticket_id: str, text: str, idempotency_key: str) -> dict[str, Any]:
+            return await once("helpdesk_reply", idempotency_key, {"ticket_id": ticket_id, "text": text},
+                              lambda: (w.replies.setdefault(ticket_id, []).append(text), {"ok": True})[1])
 
         @mcp.tool()
-        async def helpdesk_note(ticket_id: str, body: str, idempotency_key: str) -> dict[str, Any]:
-            return await once("helpdesk_note", idempotency_key, {"ticket_id": ticket_id, "body": body},
-                              lambda: (w.notes.setdefault(ticket_id, []).append(body), {"ok": True})[1])
+        async def helpdesk_note(ticket_id: str, text: str, idempotency_key: str) -> dict[str, Any]:
+            return await once("helpdesk_note", idempotency_key, {"ticket_id": ticket_id, "text": text},
+                              lambda: (w.notes.setdefault(ticket_id, []).append(text), {"ok": True})[1])
 
         @mcp.tool()
         async def helpdesk_set_status(ticket_id: str, status: str, idempotency_key: str) -> dict[str, Any]:
-            if status not in ("waiting_on_customer", "with_person", "solved"):
+            if status not in ("waiting_on_customer", "with_person", "solved", "open"):
                 raise ValueError(f"bad status {status}")
             return await once("helpdesk_set_status", idempotency_key, {"ticket_id": ticket_id, "status": status},
                               lambda: (w.status.__setitem__(ticket_id, status), {"ok": True})[1])
 
         @mcp.tool()
-        def helpdesk_customer_returns(customer_email: str, days: int) -> dict[str, Any]:
-            return {"count": w.returns_by_email.get(customer_email, 0)}
+        def helpdesk_customer_returns(customer: str, days: int) -> dict[str, Any]:
+            return {"count": w.returns_by_customer.get(customer, 0)}
 
         @mcp.tool()
         def payments_get_order(order_id: str) -> dict[str, Any]:
@@ -122,42 +129,44 @@ class HaldenWorld:
                 raise ValueError(f"no order {order_id}")
             o = json.loads(json.dumps(w.orders[order_id]))
             for ln in o["lines"]:
-                ln["already_refunded"] = str(w.refunded(order_id, ln["line_id"]))
+                ln["refunded"] = w.refunded(order_id, ln["line_id"])
+                ln["credited"] = w.credited(order_id, ln["line_id"])
+                ln["remaining"] = ln["paid"] - ln["refunded"] - ln["credited"]
             return o
 
         @mcp.tool()
-        def payments_find_orders(customer_email: str) -> dict[str, Any]:
-            return {"orders": [o["order_id"] for o in w.orders.values() if o["customer_email"] == customer_email]}
+        def payments_find_orders(query: str) -> dict[str, Any]:
+            return {"orders": [o["order_id"] for o in w.orders.values() if query in (o["email"], o["customer"])]}
 
-        def _line(order_id: str, line_id: str | None) -> Decimal:
-            o = w.orders[order_id]
-            if line_id is None:
-                return Decimal(o["shipping_fee"])
-            return Decimal(next(ln["price_paid"] for ln in o["lines"] if ln["line_id"] == line_id))
+        def _remaining(order_id: str, line_id: str) -> int:
+            ln = next(x for x in w.orders[order_id]["lines"] if x["line_id"] == line_id)
+            return ln["paid"] - w.refunded(order_id, line_id) - w.credited(order_id, line_id)
 
-        def _money(kind: str, order_id: str, line_id: str | None, amount: str) -> dict[str, Any]:
-            if kind == "refund" and Decimal(amount) > _line(order_id, line_id) - w.refunded(order_id, line_id):
-                raise ValueError("refund exceeds the line's remaining paid amount")
+        def _money(kind: str, order_id: str, line_id: str, amount: int) -> dict[str, Any]:
+            if not isinstance(amount, int):
+                raise ValueError("amount must be whole cents")
+            if amount > _remaining(order_id, line_id):
+                raise ValueError("exceeds_remaining")
             w.money.append({"kind": kind, "order_id": order_id, "line_id": line_id, "amount": amount})
             return {"ok": True, "id": f"{kind}-{next(w._ids)}"}
 
         @mcp.tool()
-        async def payments_refund(order_id: str, amount: str, idempotency_key: str,
-                                  line_id: str | None = None) -> dict[str, Any]:
+        async def payments_refund(order_id: str, line_id: str, amount: int, reason: str,
+                                  idempotency_key: str) -> dict[str, Any]:
             return await once("payments_refund", idempotency_key,
                               {"order_id": order_id, "line_id": line_id, "amount": amount},
                               lambda: _money("refund", order_id, line_id, amount))
 
         @mcp.tool()
-        async def payments_credit(order_id: str, amount: str, idempotency_key: str,
-                                  line_id: str | None = None) -> dict[str, Any]:
+        async def payments_credit(order_id: str, line_id: str, amount: int, customer: str, reason: str,
+                                  idempotency_key: str) -> dict[str, Any]:
             return await once("payments_credit", idempotency_key,
-                              {"order_id": order_id, "line_id": line_id, "amount": amount},
+                              {"order_id": order_id, "line_id": line_id, "amount": amount, "customer": customer},
                               lambda: _money("credit", order_id, line_id, amount))
 
         @mcp.tool()
-        async def payments_exchange(order_id: str, line_id: str, idempotency_key: str) -> dict[str, Any]:
-            return await once("payments_exchange", idempotency_key, {"order_id": order_id, "line_id": line_id},
+        async def payments_exchange(order_id: str, line_id: str, sku: str, idempotency_key: str) -> dict[str, Any]:
+            return await once("payments_exchange", idempotency_key, {"order_id": order_id, "line_id": line_id, "sku": sku},
                               lambda: {"ok": True})
 
         @mcp.tool()
@@ -166,19 +175,19 @@ class HaldenWorld:
                               lambda: {"ok": line_id not in w.out_of_stock, "out_of_stock": line_id in w.out_of_stock})
 
         @mcp.tool()
-        async def payments_label(order_id: str, free: bool, idempotency_key: str) -> dict[str, Any]:
-            return await once("payments_label", idempotency_key, {"order_id": order_id, "free": free},
+        async def payments_label(order_id: str, line_id: str, free: bool, idempotency_key: str) -> dict[str, Any]:
+            return await once("payments_label", idempotency_key, {"order_id": order_id, "line_id": line_id, "free": free},
                               lambda: {"ok": True})
 
         @mcp.tool()
-        async def teamchat_request_approval(channel: str, amount: str, summary: str,
+        async def teamchat_request_approval(channel: str, subject: str, amount: int, reason: str,
                                             idempotency_key: str) -> dict[str, Any]:
             def make() -> dict[str, Any]:
                 aid = f"appr-{next(w._ids)}"
-                w.approvals[aid] = {"channel": channel, "amount": amount, "summary": summary}
+                w.approvals[aid] = {"channel": channel, "subject": subject, "amount": amount, "reason": reason}
                 return {"approval_id": aid}
             return await once("teamchat_request_approval", idempotency_key,
-                              {"channel": channel, "amount": amount, "summary": summary}, make)
+                              {"channel": channel, "subject": subject, "amount": amount, "reason": reason}, make)
 
         @mcp.tool()
         async def teamchat_post(channel: str, text: str, idempotency_key: str) -> dict[str, Any]:

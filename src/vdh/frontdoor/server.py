@@ -22,7 +22,7 @@ from starlette.responses import JSONResponse
 
 from vdh import __version__
 from vdh.config import Settings
-from vdh.frontdoor.auth import Authenticator, AuthResult, SimHoursAuthMiddleware, replay_guard_for
+from vdh.frontdoor.auth import Authenticator, AuthResult, SimHoursAuthMiddleware, webhook_ledger_for
 from vdh.frontdoor.contract import Deliver, DescribeOut, SubmitOrder
 from vdh.orders.service import OrderService
 from vdh.traffic.deliver import DeliverService
@@ -96,13 +96,79 @@ def build_app(fd: FrontDoor) -> Any:
 
     app = mcp.streamable_http_app()  # carries the session-manager lifespan
     secret = fd.settings.vdh_registration_secret
-    authenticator = Authenticator(secret.get_secret_value() if secret else None,
-                                  replay_guard_for(fd.settings.harness_db_path))
-    return SimHoursAuthMiddleware(
+    front = SimHoursAuthMiddleware(
         app,
-        authenticator=authenticator,
+        authenticator=Authenticator(secret.get_secret_value() if secret else None),
+        ledger=webhook_ledger_for(fd.settings.harness_db_path),
         mode=fd.settings.vdh_hmac_mode,
+        repeat_policy=fd.settings.vdh_repeat_webhook,
+        # A repeat waits for the first request at most as long as a delivery may take.
+        wait_s=float(fd.settings.vdh_deliver_deadline_s),
         on_result=lambda r, m: fd.auth_results.append((r, m)) if len(fd.auth_results) < 10000 else None,
+    )
+    hooks: dict[str, Any] = {}
+
+    async def router(scope: dict, receive: Any, send: Any) -> None:
+        if scope["type"] == "http" and scope["path"].startswith("/app/"):
+            # Contract guide: world -> app webhooks are signed with that run's world.webhook_secret.
+            product = scope["path"].strip("/").split("/")[1] if scope["path"].count("/") >= 2 else ""
+            secret = fd.orders.secrets.webhook_secret(product) or (
+                fd.settings.vdh_app_webhook_secret.get_secret_value() if fd.settings.vdh_app_webhook_secret else None)
+            key = f"{product}:{secret}"
+            if key not in hooks:
+                hooks[key] = app_webhooks(fd, secret)
+            await hooks[key](scope, receive, send)
+        else:
+            await front(scope, receive, send)  # includes lifespan
+    return router
+
+
+def app_webhooks(fd: FrontDoor, secret: str | None) -> Any:
+    """POST /app/{product_id}/webhooks: approval.decided and refund.settled from the run.
+
+    Practice page: the run POSTs signed Standard Webhooks to the URL the release record names, verified
+    with the run's *outbound* secret; a retried webhook keeps its webhook-id. Body {type, data} is our
+    reading of "JSON {type, data}" on the same page (stated for the opposite direction; to confirm).
+    The webhook-id becomes the request_id, so the delivery store answers a retry with the first result.
+    """
+    import json as _json
+
+    async def endpoint(scope: dict, receive: Any, send: Any) -> None:
+        body = b""
+        while True:
+            m = await receive()
+            body += m.get("body", b"")
+            if not m.get("more_body"):
+                break
+        parts = scope["path"].strip("/").split("/")
+        hdrs = {k.decode().lower(): v.decode() for k, v in scope.get("headers", [])}
+
+        async def reply(status: int, obj: dict[str, Any]) -> None:
+            raw = _json.dumps(obj).encode()
+            await send({"type": "http.response.start", "status": status,
+                        "headers": [(b"content-type", b"application/json")]})
+            await send({"type": "http.response.body", "body": raw})
+
+        if scope["method"] != "POST" or len(parts) != 3 or parts[2] != "webhooks":
+            return await reply(404, {"error": "not found"})
+        try:
+            ev = _json.loads(body)
+            kind, data = ev["type"], ev.get("data") or {}
+        except (ValueError, KeyError, TypeError):
+            return await reply(400, {"error": "expected JSON {type, data}"})
+        out = await fd.deliveries.deliver(Deliver(
+            product_id=parts[1], request_id=f"wh:{hdrs.get('webhook-id', '')}", kind=kind,
+            virtual_now=ev.get("timestamp"), payload=data))
+        log.info("app webhook answered", extra={"product_id": parts[1], "kind": kind, "status": out.status})
+        await reply(200, out.model_dump())
+
+    return SimHoursAuthMiddleware(
+        endpoint,
+        authenticator=Authenticator(secret),
+        ledger=webhook_ledger_for(fd.settings.harness_db_path),
+        mode=fd.settings.vdh_hmac_mode,
+        repeat_policy=fd.settings.vdh_repeat_webhook,
+        wait_s=float(fd.settings.vdh_deliver_deadline_s),
     )
 
 

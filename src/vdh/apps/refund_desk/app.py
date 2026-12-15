@@ -38,7 +38,7 @@ from vdh.world.client import Outcome, WorldError, WorldUnavailable
 
 log = logging.getLogger("vdh.app")
 
-CHANNEL_FALLBACK = "#refund-approvals"
+CHANNEL_FALLBACK = "refund-approvals"  # contract guide: no "#"
 
 
 def parse_vt(v: Any) -> datetime:
@@ -106,6 +106,7 @@ class RefundDeskApp:
         self.conn = conn
         self._lock = threading.RLock()
         self.journal = Journal(conn, product_id, world_idempotency_verified=world_idempotency_verified)
+        self._customers: dict[str, str] = {}  # order id -> customer id (payments_credit, customer_returns)
         self.journal._lock = self._lock  # one lock for every use of this shared connection
         self.holds = Holds(conn, self._lock)
         self.policies = policies_from_mold(mold)
@@ -138,6 +139,10 @@ class RefundDeskApp:
             return await self.on_approval(ctx, payload)
         if kind == "ticket.created":
             return await self.on_ticket(ctx, payload)
+        if kind == "refund.settled":
+            # Settlement confirms a refund already journaled as confirmed; nothing more to send.
+            log.info("refund settled", extra={"request_id": request_id})
+            return {"status": "handled", "summary": "refund settlement noted"}
         return {"status": "rejected", "summary": f"kind {kind!r} is not handled by the refund desk"}
 
     # --- tickets ----------------------------------------------------------------------------------
@@ -176,7 +181,12 @@ class RefundDeskApp:
                                     deadline_s=self.deadline_s * 0.3)
         if res.outcome is not Outcome.OK or not isinstance(res.data, dict):
             raise F.FieldMissing(f"helpdesk_get_ticket failed: {res.text[:200]}")
-        return {"id": str(tid), **res.data}
+        out = {"id": str(tid), **res.data}
+        if not F.pick_opt(out, self.fmap["ticket"]["order_ref"]):
+            oid = F.pick_opt(payload, self.fmap["delivery"]["order_id"])
+            if oid:  # contract guide: ticket.created carries order_id ("" when the customer gave none)
+                out["order_id"] = oid
+        return out
 
     async def on_ticket(self, ctx: Ctx, payload: dict[str, Any], *, from_hold: bool = False) -> dict[str, Any]:
         try:
@@ -240,27 +250,38 @@ class RefundDeskApp:
             raw = r.data if r.outcome is Outcome.OK and isinstance(r.data, dict) else None
         if raw is None:
             for e in [x for x in (email, temail) if x]:
-                r = await self.world.call("payments_find_orders", F.args(self.fmap, "payments_find_orders", email=e))
+                r = await self.world.call("payments_find_orders", F.args(self.fmap, "payments_find_orders", query=e))
                 found = F.pick_opt(r.data, self.fmap["find_orders_list"], r.data) if r.outcome is Outcome.OK else None
-                if isinstance(found, list) and len(found) == 1:
+                if isinstance(found, list) and len(found) == 1:  # one order: identified; several: ask (R9)
                     oid = F.pick(found[0], self.fmap["order"]["id"], "order id") if isinstance(found[0], dict) else found[0]
                     g = await self.world.call("payments_get_order", F.args(self.fmap, "payments_get_order", order_id=str(oid)))
                     raw = g.data if g.outcome is Outcome.OK and isinstance(g.data, dict) else None
                     break
         if raw is None:
             return None, None
-        o = self.fmap["order"]
-        lines = []
+        o, ship = self.fmap["order"], self.fmap.get("ship_line", "SHIP")
+        cash = lambda v: F.from_world(self.fmap, v)  # noqa: E731
+        lines, shipping_fee = [], Decimal("0")
         for ln in F.pick(raw, o["lines"], "order lines"):
-            parts = tuple(KitPart(str(F.pick(p, o["part_name"], "part name")), money(F.pick(p, o["part_list_price"], "list price")))
-                          for p in (F.pick_opt(ln, o["kit_parts"]) or []))
-            lines.append(Line(str(F.pick(ln, o["line_id"], "line id")), str(F.pick_opt(ln, o["line_name"], "")),
-                              money(F.pick(ln, o["price_paid"], "price paid")), bool(F.pick_opt(ln, o["final_sale"], False)),
-                              money(F.pick_opt(ln, o["already_refunded"], "0")), parts))
+            lid = str(F.pick(ln, o["line_id"], "line id"))
+            paid = cash(F.pick(ln, o["price_paid"], "price paid"))
+            rem = F.pick_opt(ln, o["remaining"])
+            # Already used up = paid - remaining (the world's own cap, R6); else refunded + credited.
+            used = (paid - cash(rem)) if rem is not None else (
+                cash(F.pick_opt(ln, o["refunded"], 0)) + cash(F.pick_opt(ln, o["credited"], 0)))
+            if lid == ship:
+                shipping_fee = paid - used
+                continue
+            parts = tuple(KitPart(str(F.pick(p, o["part_name"], "part name")), cash(F.pick(p, o["part_list_price"], "list price")))
+                          for p in (F.pick_opt(ln, o["kit_parts"]) or []) if isinstance(p, dict))
+            lines.append(Line(lid, str(F.pick_opt(ln, o["line_name"], "")), paid,
+                              bool(F.pick_opt(ln, o["final_sale"], False)), used, parts))
         facts = OrderFacts(str(F.pick(raw, o["id"], "order id")), F.pick_opt(raw, o["email"]),
                            bool(F.pick_opt(raw, o["gift"], False)), parse_day(F.pick(raw, o["delivered_on"], "delivery date")),
-                           money(F.pick_opt(raw, o["shipping_fee"], "0")), bool(F.pick_opt(raw, o["open_dispute"], False)),
-                           tuple(lines))
+                           shipping_fee, bool(F.pick_opt(raw, o["open_dispute"], False)), tuple(lines))
+        cust = F.pick_opt(raw, o["customer"]) or F.pick_opt(ticket, self.fmap["ticket"]["customer"])
+        if cust is not None:
+            self._customers[facts.order_id] = str(cust)
         return facts, raw
 
     async def _process(self, ctx: Ctx, tid: str, ticket: dict[str, Any], opened_at: datetime) -> dict[str, Any]:
@@ -275,9 +296,10 @@ class RefundDeskApp:
         # R9: a matching email counts as identification only if it matches the order.
         reading = read(text, order)
         recent = 0
-        if order is not None and order.customer_email:
+        customer = self._customers.get(order.order_id) if order is not None else None
+        if customer:
             r = await self.world.call("helpdesk_customer_returns", F.args(
-                self.fmap, "helpdesk_customer_returns", email=order.customer_email, days=policy.recent_days))
+                self.fmap, "helpdesk_customer_returns", customer=customer, days=policy.recent_days))
             cnt = F.pick_opt(r.data, self.fmap["returns_count"], r.data) if r.outcome is Outcome.OK else None
             recent = len(cnt) if isinstance(cnt, list) else int(cnt) if isinstance(cnt, int) else -1
             if recent < 0:
@@ -314,8 +336,10 @@ class RefundDeskApp:
                 facts = TicketFacts("defective", tuple(Returned(x) for x in d.lines), replacement_out_of_stock=True)
                 d2 = decide(order, facts, opened=opened, recent_returns=0, policy=policy)
                 return await self._act(ctx, tid, order, d2, policy, opened, notes)
-            await self.journal.execute(self.world, "payments_label", F.args(self.fmap, "payments_label",
-                                       order_id=order.order_id, free=True), business_id=f"ticket:{tid}", action="label")
+            for line_id in d.lines:
+                await self.journal.execute(self.world, "payments_label", F.args(self.fmap, "payments_label",
+                                           order_id=order.order_id, line_id=line_id, free=True),
+                                           business_id=f"ticket:{tid}", action=f"label:{line_id}")
             await self._reply(tid, f"We're sending a replacement with a free return label ({', '.join(d.rules)}).")
             await self._status(tid, "solved")
             self._finish_ticket(tid, "done", summary, ruleset)
@@ -337,9 +361,10 @@ class RefundDeskApp:
             akey = self.journal.key(f"ticket:{tid}", "approval")
             self.journal.record_approval(akey, f"ticket:{tid}", d.amount, actions, requested_vt=ctx.vt.isoformat())
             res = await self.journal.execute(self.world, "teamchat_request_approval", F.args(
-                self.fmap, "teamchat_request_approval", channel=self.channel, amount=str(d.amount),
-                summary=f"Ticket {tid}: {d.kind} ${d.amount} on order {order.order_id} ({', '.join(d.rules)}). "
-                        f"{d.reason}."), business_id=f"ticket:{tid}", action="approval")
+                self.fmap, "teamchat_request_approval", channel=self.channel, subject=tid,
+                amount=F.to_world(self.fmap, d.amount),
+                reason=f"Ticket {tid}: {d.kind} ${d.amount} on order {order.order_id} ({', '.join(d.rules)}). "
+                       f"{d.reason}."), business_id=f"ticket:{tid}", action="approval")
             wid = F.pick_opt(res.response, self.fmap["approval_id_out"])
             if wid is None:
                 await self._to_person(tid, "approval requested but the approval id was not returned")
@@ -362,8 +387,11 @@ class RefundDeskApp:
         tool = "payments_refund" if m.kind == "refund" else "payments_credit"
         line = next((ln for ln in order.lines if ln.line_id == m.line_id), None)
         cap = (line.price_paid - line.already_refunded) if line else order.shipping_fee
-        return {"tool": tool, "args": F.args(self.fmap, tool, order_id=order.order_id, line_id=m.line_id,
-                                             amount=str(m.amount)),
+        line_id = m.line_id or self.fmap.get("ship_line", "SHIP")
+        extra = {"customer": self._customers.get(order.order_id)} if tool == "payments_credit" else {}
+        return {"tool": tool, "args": F.args(self.fmap, tool, order_id=order.order_id, line_id=line_id,
+                                             amount=F.to_world(self.fmap, m.amount),
+                                             reason=f"ticket {tid}: {m.kind} ({line_id})", **extra),
                 "business_id": f"ticket:{tid}", "action": f"{m.kind}:{m.line_id or 'shipping'}",
                 "amount": str(m.amount), "cap_scope": f"order:{order.order_id}:line:{m.line_id or 'shipping'}",
                 "cap": str(cap)}
@@ -398,7 +426,8 @@ class RefundDeskApp:
 
     async def on_approval(self, ctx: Ctx, payload: dict[str, Any]) -> dict[str, Any]:
         dm = self.fmap["delivery"]
-        event_id = F.pick_opt(payload, dm["event_id"])
+        # A retried webhook keeps its webhook-id (practice page), so it is the event id of last resort.
+        event_id = F.pick_opt(payload, dm["event_id"]) or ctx.request_id
         wid = F.pick_opt(payload, dm["approval_id"])
         decision = F.pick_opt(payload, dm["decision"])
         if event_id is None or wid is None or decision is None:

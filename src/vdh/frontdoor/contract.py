@@ -34,7 +34,12 @@ class World(Open):
     mcp_url: str
     factory_token: str
     app_token: str
-    expires_at: Any = None  # format not stated in the brief
+    # Contract guide: per-run webhook secrets. webhook_secret signs world -> app webhooks;
+    # inbound_url/inbound_secret are for app -> Sim Hours progress events.
+    webhook_secret: str | None = None
+    inbound_url: str | None = None
+    inbound_secret: str | None = None
+    expires_at: Any = None
 
 
 class SubmitOrder(Open):
@@ -76,7 +81,7 @@ class OrderStatusOut(BaseModel):
     state: OrderState
     stage: str | None
     note: str | None
-    release: dict[str, Any] | None
+    release: str | None  # contract guide: a version string, e.g. "1.0.0", not an object
 
 
 class DeliverOut(BaseModel):

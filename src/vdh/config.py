@@ -21,6 +21,13 @@ class HmacMode(str, Enum):
     LOG = "log"  # diagnostic only: record failures but serve the call; never for a scored run
 
 
+class RepeatPolicy(str, Enum):
+    """How a verified request with an already-seen webhook-id is answered (BLOCKERS AUTH-1)."""
+
+    REPLAY = "replay"  # default: the stored first response; never re-processed
+    REJECT = "reject"  # the tutor's literal wording: 409 for any repeated id
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
@@ -35,8 +42,17 @@ class Settings(BaseSettings):
 
     # --- Harness settings ---
     vdh_home: Path | None = None  # defaults to SIMHOURS_WORKDIR, else ./var
-    vdh_registration_secret: SecretStr | None = None  # whsec_<base64>, shown once by Sim Hours
+    vdh_registration_secret: SecretStr | None = Field(  # whsec_<base64>, shown once by Sim Hours
+        default=None, validation_alias=AliasChoices("VDH_REGISTRATION_SECRET", "SIMHOURS_SIGNING_SECRET"))
+    # Outbound secret of the run (whsec_...): verifies approval.decided / refund.settled that the run
+    # sends to the app's webhook_url. Shown on the run page; never logged.
+    vdh_app_webhook_secret: SecretStr | None = None
+    vdh_public_url: str | None = None
+    # Contract guide: during Check contract world.mcp_url is synthetic; only https worlds are built
+    # against. Mock tests set this to allow their local http world.
+    vdh_allow_http_world: bool = False  # https://<tunnel>; the app webhook URL is built from it
     vdh_hmac_mode: HmacMode = HmacMode.ENFORCE
+    vdh_repeat_webhook: RepeatPolicy = RepeatPolicy.REPLAY
     vdh_deliver_deadline_s: int = 60  # brief: 60 s unless the scenario says otherwise
     vdh_deadline_fraction: Decimal = Decimal("0.75")
     vdh_checks_dir: Path | None = None  # examiner-only; never handed to builders
@@ -81,7 +97,7 @@ class Settings(BaseSettings):
     def secret_values(self) -> list[str]:
         """Every secret value currently configured, for the log redactor."""
         out = []
-        for s in (self.simhours_model_api_key, self.vdh_registration_secret):
+        for s in (self.simhours_model_api_key, self.vdh_registration_secret, self.vdh_app_webhook_secret):
             if s is not None and s.get_secret_value():
                 out.append(s.get_secret_value())
         return out

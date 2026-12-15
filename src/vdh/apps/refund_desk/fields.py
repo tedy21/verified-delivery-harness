@@ -1,17 +1,20 @@
-"""Where the refund desk finds things in the world's tools and deliveries. UNVERIFIED until a real run.
+"""Where the refund desk finds things in the world's tools and deliveries.
 
-The brief names the tools (helpdesk_get_ticket, payments_refund, teamchat_request_approval, ...) and
-what they hold ("customer email, gift flag, delivery date, shipping fee, open dispute, and lines with
-price paid, final-sale flag, kit parts and amount already refunded"), but not their argument or
-field names. Every name below is therefore our reading, kept in this one place, and:
+Source (L3, observed 15 Dec 2026): the Sim Hours practice-run page for Halden Trail, which shows every
+tool's arguments, which are required, and a one-line description of what each returns. Argument names
+below are copied from it. Response field names come from those descriptions (for example
+payments_get_order: "customer, email, delivered_on, gift and dispute_open flags, and its lines
+(line_id, sku, name, paid, list_price, final_sale, kit parts with their list prices, refunded,
+credited, remaining). Amounts in cents; the shipping fee is the line SHIP").
 
-- argument names are checked against the world's real tools/list (`check_catalog`) as part of the
-  health check, so a version whose map disagrees with the world never goes live;
-- response and payload names cannot be checked in advance: a missing field raises `FieldMissing`, and
-  the app hands that ticket to a person instead of guessing.
+Still unverified until a real JSON response is captured (BLOCKERS FM-1): the exact key of the kit
+parts list, the approval id returned by teamchat_request_approval, the shapes of find_orders,
+customer_returns and the approval.decided / refund.settled webhook data. Those keep fallbacks, and a
+missing field raises `FieldMissing` so the ticket goes to a person instead of being guessed.
 
-`FIELDS_FILE` (JSON, same shape as `DEFAULT`) overrides this without a code change once the real
-schemas and payloads are known (BLOCKERS D7/D8).
+- argument names are checked against the world's real tools/list (`check_catalog`) in the health
+  check, so a version whose map disagrees with the world never goes live;
+- `VDH_FIELDS_FILE` (JSON, same shape as `DEFAULT`) overrides this without a code change.
 """
 
 from __future__ import annotations
@@ -19,53 +22,79 @@ from __future__ import annotations
 import copy
 import json
 import os
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-VERIFIED = False
+VERIFIED = False  # argument names: from the practice page; response keys: not yet seen as JSON
 
 DEFAULT: dict[str, Any] = {
+    "money_unit": "cents",  # practice page: "Minor units (pence, cent)"; "Amounts in cents"
+    "ship_line": "SHIP",  # practice page: "SHIP is the shipping fee"
     "delivery": {
-        "ticket_id": ["ticket_id"],  # payload paths tried in order (dotted)
-        "ticket_inline": ["ticket"],  # a full ticket in the payload, if Sim Hours sends one
-        "event_id": ["event_id"],
-        "approval_id": ["approval_id"],
-        "decision": ["decision", "status"],
+        "ticket_id": ["ticket_id"],  # page: ticket.created payload ticket_id, order_id
+        "order_id": ["order_id"],
+        "ticket_inline": ["ticket"],
+        "event_id": ["event_id", "id"],  # else the webhook-id, which a retry keeps (page)
+        "approval_id": ["approval_id", "id", "approval.id"],
+        "decision": ["decision", "status", "approved"],
         "approved_values": ["approved", "approve", "yes", True],
     },
-    "ticket": {  # helpdesk_get_ticket response
-        "id": ["ticket_id", "id"], "text": ["body", "text", "message"], "email": ["customer_email", "email"],
-        "order_ref": ["order_id", "order_number"], "opened_at": ["created_at", "opened_at"],
+    "ticket": {  # helpdesk_get_ticket: customer, order id, channel, text and status, reply count, merged into
+        # Contract guide: {ticket_id, ticket, text, replies, merged_into}; always read top-level text.
+        "id": ["ticket_id", "ticket.ticket_id", "id"], "text": ["text", "ticket.text"],
+        "customer": ["customer", "ticket.customer"], "email": ["email", "ticket.email"],
+        "order_ref": ["order_id", "ticket.order_id"],
+        "opened_at": ["created_at", "ticket.created_at", "opened_at", "ticket.opened_at"],
+        "merged_into": ["merged_into"],
     },
-    "order": {  # payments_get_order response
-        "id": ["order_id", "id"], "email": ["customer_email", "email"], "gift": ["gift", "is_gift"],
-        "delivered_on": ["delivered_on", "delivery_date"], "shipping_fee": ["shipping_fee"],
-        "open_dispute": ["open_dispute", "dispute_open"], "lines": ["lines"],
-        "line_id": ["line_id", "id"], "line_name": ["name", "product_name"], "price_paid": ["price_paid"],
-        "final_sale": ["final_sale"], "already_refunded": ["already_refunded", "amount_refunded"],
-        "kit_parts": ["kit_parts"], "part_name": ["name"], "part_list_price": ["list_price"],
+    "order": {  # payments_get_order
+        "id": ["order_id", "id"], "customer": ["customer"], "email": ["email"], "gift": ["gift"],
+        "delivered_on": ["delivered_on"], "open_dispute": ["dispute_open"], "lines": ["lines"],
+        "line_id": ["line_id"], "line_name": ["name"], "price_paid": ["paid"], "final_sale": ["final_sale"],
+        "refunded": ["refunded"], "credited": ["credited"], "remaining": ["remaining"],
+        "kit_parts": ["kit_parts", "parts", "kit"], "part_name": ["name", "sku"], "part_list_price": ["list_price"],
     },
-    "find_orders_list": ["orders"],
-    "returns_count": ["returns", "count"],
+    "find_orders_list": ["orders", "order_ids", "ids"],
+    "returns_count": ["count", "returns"],
     "approval_id_out": ["approval_id", "id"],
     "replacement_out_of_stock": ["out_of_stock"],
-    "tools": {  # tool -> {our name: world argument name}
+    "tools": {  # tool -> {our name: world argument name}; from the practice page
         "helpdesk_get_ticket": {"ticket_id": "ticket_id"},
-        "helpdesk_reply": {"ticket_id": "ticket_id", "text": "body"},
-        "helpdesk_note": {"ticket_id": "ticket_id", "text": "body"},
+        "helpdesk_reply": {"ticket_id": "ticket_id", "text": "text"},
+        "helpdesk_note": {"ticket_id": "ticket_id", "text": "text"},
         "helpdesk_set_status": {"ticket_id": "ticket_id", "status": "status"},
-        "helpdesk_customer_returns": {"email": "customer_email", "days": "days"},
+        "helpdesk_customer_returns": {"customer": "customer", "days": "days"},
         "payments_get_order": {"order_id": "order_id"},
-        "payments_find_orders": {"email": "customer_email"},
-        "payments_refund": {"order_id": "order_id", "line_id": "line_id", "amount": "amount"},
-        "payments_credit": {"order_id": "order_id", "line_id": "line_id", "amount": "amount"},
-        "payments_exchange": {"order_id": "order_id", "line_id": "line_id"},
+        "payments_find_orders": {"query": "query"},
+        "payments_refund": {"order_id": "order_id", "line_id": "line_id", "amount": "amount", "reason": "reason"},
+        "payments_credit": {"order_id": "order_id", "line_id": "line_id", "amount": "amount",
+                            "customer": "customer", "reason": "reason"},
         "payments_replacement": {"order_id": "order_id", "line_id": "line_id"},
-        "payments_label": {"order_id": "order_id", "free": "free"},
-        "teamchat_request_approval": {"channel": "channel", "amount": "amount", "summary": "summary"},
+        "payments_label": {"order_id": "order_id", "line_id": "line_id", "free": "free"},
+        "teamchat_request_approval": {"channel": "channel", "subject": "subject", "amount": "amount",
+                                      "reason": "reason"},
         "teamchat_post": {"channel": "channel", "text": "text"},
     },
 }
+
+
+def from_world(fmap: dict[str, Any], v: Any) -> Decimal:
+    """A world amount to dollars (Decimal). Floats are refused."""
+    if isinstance(v, float):
+        raise TypeError("money must not be a float")
+    d = Decimal(str(v))
+    return d / 100 if fmap.get("money_unit") == "cents" else d
+
+
+def to_world(fmap: dict[str, Any], d: Decimal) -> Any:
+    """Dollars (Decimal) to the world's unit. Cents must be whole: a fraction of a cent is an error."""
+    if fmap.get("money_unit") != "cents":
+        return str(d)
+    c = d * 100
+    if c != c.to_integral_value():
+        raise ValueError(f"{d} is not a whole number of cents")
+    return int(c)
 
 
 class FieldMissing(LookupError):

@@ -31,11 +31,20 @@ FACTORY, APP = "factory-token-mock-0001", "app-token-mock-0001"
 EMAIL = "c{}@example.com"
 
 
+def cents(v):
+    return int(D(v) * 100)
+
+
 def order(oid, price, delivered, *, email, ship="0", final=False, gift=False, name="item", parts=None):
-    return {"order_id": oid, "customer_email": email, "gift": gift, "delivered_on": delivered,
-            "shipping_fee": ship, "open_dispute": False,
-            "lines": [{"line_id": f"{oid}-L1", "name": name, "price_paid": price, "final_sale": final,
-                       "kit_parts": parts or []}]}
+    """World shape from the practice page: amounts in cents, shipping fee as line SHIP."""
+    lines = [{"line_id": f"{oid}-L1", "sku": name, "name": name, "paid": cents(price), "list_price": cents(price),
+              "final_sale": final, "kit_parts": [{"name": p["name"], "list_price": cents(p["list_price"])}
+                                                 for p in (parts or [])]}]
+    if D(ship):
+        lines.append({"line_id": "SHIP", "sku": "SHIP", "name": "shipping", "paid": cents(ship),
+                      "list_price": cents(ship), "final_sale": False, "kit_parts": []})
+    return {"order_id": oid, "customer": "cust-" + email.split("@")[0], "email": email, "gift": gift,
+            "delivered_on": delivered, "dispute_open": False, "lines": lines}
 
 
 def seed(w: HaldenWorld) -> None:
@@ -57,12 +66,13 @@ def seed(w: HaldenWorld) -> None:
     add("HT-1015", order("HT-1015", "180", "2026-12-01", email=EMAIL.format(15), name="rain jacket"))
     add("HT-1016", order("HT-1016", "180", "2026-12-01", email=EMAIL.format(16), name="rain jacket"))
     add("HT-1017", order("HT-1017", "100", "2026-12-03", email=EMAIL.format(17), name="trail shoes"))
-    w.returns_by_email[EMAIL.format(10)] = 4
+    w.returns_by_customer["cust-c10"] = 4
     w.out_of_stock.add("HT-1004-L1")
-    w.money.append({"kind": "refund", "order_id": "HT-1017", "line_id": "HT-1017-L1", "amount": "50"})  # earlier refund
+    w.money.append({"kind": "refund", "order_id": "HT-1017", "line_id": "HT-1017-L1", "amount": 5000})  # earlier refund
 
     def t(tid, text, created="2026-12-14T09:00:00Z", email=None):
-        w.tickets[tid] = {"ticket_id": tid, "body": text, "customer_email": email, "created_at": created}
+        w.tickets[tid] = {"ticket_id": tid, "customer": None, "order_id": None, "channel": "email", "text": text,
+                          "status": "open", "email": email, "created_at": created}
 
     t("T-E1", "Order HT-1001. Rain jacket, tags on, too big. I want my money back.")
     t("T-E2", "Order HT-1002: the tent is unused, please refund.")
@@ -110,7 +120,7 @@ def shift(tmp_path):
     world = HaldenWorld(tokens={FACTORY: "factory", APP: "app"})
     seed(world)
     gate = Gate()
-    settings = Settings(vdh_home=tmp_path, vdh_registration_secret=SECRET, vdh_deliver_deadline_s=120,
+    settings = Settings(vdh_home=tmp_path, vdh_registration_secret=SECRET, vdh_deliver_deadline_s=120, vdh_allow_http_world=True,
                         vdh_repo_url="https://example.invalid/harness")
     fd = create_halden_front_door(settings, client_factory=lambda u, tok: GatedClient(u, tok, gate))
     with serve(world.build()) as wurl, serve(build_app(fd)) as furl:
@@ -150,7 +160,7 @@ def ticket(drv, pid, rid, tid, vt="2026-12-14T09:30:00Z"):
 
 
 def money_for(world, oid):
-    return sorted(((m["kind"], m["line_id"], D(m["amount"])) for m in world.money if m["order_id"] == oid),
+    return sorted(((m["kind"], None if m["line_id"] == "SHIP" else m["line_id"], D(m["amount"]) / 100) for m in world.money if m["order_id"] == oid),
                   key=lambda x: (x[0], x[1] or "~", x[2]))
 
 
@@ -198,8 +208,8 @@ def test_mock_halden_shift_end_to_end(shift):
     assert money_for(world, "HT-1001") == [("refund", "HT-1001-L1", D("172"))]
 
     # --- approval, then the same event twice, then a second event for the same approval ------------
-    (aid, appr), = [(k, v) for k, v in world.approvals.items() if v["amount"] == "412.00"]
-    assert appr["channel"] == "#refund-approvals"
+    (aid, appr), = [(k, v) for k, v in world.approvals.items() if v["amount"] == 41200]
+    assert appr["channel"] == "refund-approvals"  # contract guide: no "#"
     ev = {"event_id": "ev-1", "approval_id": aid, "decision": "approved"}
     r1 = deliver(drv, pid, "r-ev-1", "approval.decided", "2026-12-14T10:00:00Z", ev)
     r2 = deliver(drv, pid, "r-ev-1-dup", "approval.decided", "2026-12-14T10:01:00Z", ev)
@@ -245,7 +255,7 @@ def test_mock_halden_shift_end_to_end(shift):
     rcl = [c for c in world.factory_calls if c["tool"] == "report_change_live"]
     assert len(rcl) == 1 and rcl[0]["version"] == "2"
     # the held ticket was processed by v2 under the new rules: $172 now needs approval (limit $150)
-    assert money_for(world, "HT-1013") == [] and any(a["amount"] == "172.00" for a in world.approvals.values())
+    assert money_for(world, "HT-1013") == [] and any(a["amount"] == 17200 for a in world.approvals.values())
 
     # --- after the change ----------------------------------------------------------------------
     a1 = ticket(drv, pid, "r-T-A1", "T-A1", vt="2026-12-14T13:00:00Z")
@@ -263,7 +273,7 @@ def test_mock_halden_shift_end_to_end(shift):
     open_rows = [r for r in rows if r["state"] in ("sent", "unknown")]
     assert [json.loads(r["args_json"])["order_id"] for r in open_rows] == ["HT-1012"]
     money_rows = [r for r in rows if r["tool"] in ("payments_refund", "payments_credit") and r["state"] == "confirmed"]
-    assert len(money_rows) == len([m for m in world.money if m["order_id"] != "HT-1017" or m["amount"] != "50"]) - 1
+    assert len(money_rows) == len([m for m in world.money if m["order_id"] != "HT-1017" or m["amount"] != 5000]) - 1
     holds = conn.execute("SELECT state FROM held_deliveries").fetchall()
     assert [h["state"] for h in holds] == ["processed"]
     sw = [json.loads(x) for x in (settings.ledger_dir / "switches.jsonl").read_text().splitlines()]

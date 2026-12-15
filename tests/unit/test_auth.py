@@ -9,7 +9,7 @@ import time
 import pytest
 
 from vdh.config import HmacMode
-from vdh.frontdoor.auth import Authenticator, ReplayGuard, SecretFormatError, SimHoursAuthMiddleware, load_webhook
+from vdh.frontdoor.auth import Authenticator, SecretFormatError, SimHoursAuthMiddleware, WebhookLedger, load_webhook
 from vdh.store.db import connect
 
 KEY = b"0123456789abcdef0123456789abcdef"
@@ -29,8 +29,13 @@ def headers(wid="msg_1", ts=None, sig=None, body=BODY, key=KEY):
 
 
 @pytest.fixture
-def auth(tmp_path):
-    return Authenticator(SECRET, ReplayGuard(connect(tmp_path / "h.db", "harness")))
+def auth():
+    return Authenticator(SECRET)
+
+
+@pytest.fixture
+def ledger(tmp_path):
+    return WebhookLedger(connect(tmp_path / "h.db", "harness"))
 
 
 def test_published_standard_webhooks_vector():
@@ -96,26 +101,8 @@ def test_webhook_id_is_part_of_the_mac(auth):
     assert not auth.check(h, BODY).ok
 
 
-def test_repeated_webhook_id_rejected(auth):
-    assert auth.check(headers(wid="msg_dup"), BODY).ok
-    r = auth.check(headers(wid="msg_dup"), BODY)
-    assert not r.ok and r.reason == "repeated webhook-id" and r.status == 409
-
-
-def test_repeated_id_survives_restart(tmp_path):
-    db = tmp_path / "h.db"
-    assert Authenticator(SECRET, ReplayGuard(connect(db, "harness"))).check(headers(wid="m"), BODY).ok
-    assert Authenticator(SECRET, ReplayGuard(connect(db, "harness"))).check(headers(wid="m"), BODY).reason == "repeated webhook-id"
-
-
-def test_forged_request_does_not_burn_a_real_id(auth):
-    forged = headers(wid="msg_real", sig="v1," + base64.b64encode(b"y" * 32).decode())
-    assert not auth.check(forged, BODY).ok
-    assert auth.check(headers(wid="msg_real"), BODY).ok
-
-
-def test_incorrect_secret(tmp_path):
-    other = Authenticator(OTHER_SECRET, ReplayGuard(connect(tmp_path / "h.db", "harness")))
+def test_incorrect_secret():
+    other = Authenticator(OTHER_SECRET)
     assert not other.check(headers(), BODY).ok
 
 
@@ -154,12 +141,12 @@ def test_secret_format_enforced(bad):
 
 
 def test_no_secret_configured_rejects():
-    assert Authenticator(None, None).check(headers(), BODY).reason == "no registration secret configured"
+    assert Authenticator(None).check(headers(), BODY).reason == "no registration secret configured"
 
 
-# --- middleware -------------------------------------------------------------------------------
+# --- middleware (signature handling; repeat handling is in test_webhook_ledger.py) ----------------
 
-def run_mw(mode, hdrs, body, auth, path="/mcp", split=False):
+def run_mw(mode, hdrs, body, auth, ledger, path="/mcp", split=False):
     seen, results, sent = {}, [], []
 
     async def inner(scope, receive, send):
@@ -167,7 +154,8 @@ def run_mw(mode, hdrs, body, auth, path="/mcp", split=False):
         await send({"type": "http.response.start", "status": 200, "headers": []})
         await send({"type": "http.response.body", "body": b"ok"})
 
-    mw = SimHoursAuthMiddleware(inner, authenticator=auth, mode=mode, on_result=lambda r, m: results.append((r, m)))
+    mw = SimHoursAuthMiddleware(inner, authenticator=auth, ledger=ledger, mode=mode,
+                                on_result=lambda r, m: results.append((r, m)))
     parts = [body[: len(body) // 2], body[len(body) // 2 :]] if split else [body]
     msgs = [{"type": "http.request", "body": p, "more_body": i < len(parts) - 1} for i, p in enumerate(parts)]
 
@@ -183,29 +171,30 @@ def run_mw(mode, hdrs, body, auth, path="/mcp", split=False):
     return sent[0]["status"], seen.get("body"), results
 
 
-def test_middleware_passes_exact_raw_bytes_from_chunks(auth):
-    status, body, results = run_mw(HmacMode.ENFORCE, headers(wid="c1"), BODY, auth, split=True)
+def test_middleware_passes_exact_raw_bytes_from_chunks(auth, ledger):
+    status, body, results = run_mw(HmacMode.ENFORCE, headers(wid="c1"), BODY, auth, ledger, split=True)
     assert status == 200 and body == BODY and results[0][0].ok
 
 
-def test_middleware_enforce_rejects(auth):
-    status, body, _ = run_mw(HmacMode.ENFORCE, {}, BODY, auth)
+def test_middleware_enforce_rejects_bad_signature_without_claiming_id(auth, ledger):
+    status, body, _ = run_mw(HmacMode.ENFORCE, {}, BODY, auth, ledger)
     assert status == 401 and body is None
-    run_mw(HmacMode.ENFORCE, headers(wid="r1"), BODY, auth)
-    status, body, _ = run_mw(HmacMode.ENFORCE, headers(wid="r1"), BODY, auth)
-    assert status == 409 and body is None
+    forged = headers(wid="msg_real", sig="v1," + base64.b64encode(b"y" * 32).decode())
+    assert run_mw(HmacMode.ENFORCE, forged, BODY, auth, ledger)[0] == 401
+    assert ledger.get("msg_real") is None  # a forged request cannot burn a real id
+    assert run_mw(HmacMode.ENFORCE, headers(wid="msg_real"), BODY, auth, ledger)[0] == 200
 
 
-def test_middleware_log_mode_records_but_serves(auth):
-    status, body, results = run_mw(HmacMode.LOG, {}, BODY, auth)
+def test_middleware_log_mode_records_but_serves(auth, ledger):
+    status, body, results = run_mw(HmacMode.LOG, {}, BODY, auth, ledger)
     assert status == 200 and body == BODY and not results[0][0].ok
 
 
-def test_middleware_meta_has_no_secret(auth):
-    _, _, results = run_mw(HmacMode.ENFORCE, headers(wid="s1"), BODY, auth)
+def test_middleware_meta_has_no_secret(auth, ledger):
+    _, _, results = run_mw(HmacMode.ENFORCE, headers(wid="s1"), BODY, auth, ledger)
     assert SECRET not in repr(results) and base64.b64encode(KEY).decode() not in repr(results)
 
 
-def test_health_open(auth):
-    status, _, results = run_mw(HmacMode.ENFORCE, {}, b"", auth, path="/health")
+def test_health_open(auth, ledger):
+    status, _, results = run_mw(HmacMode.ENFORCE, {}, b"", auth, ledger, path="/health")
     assert status == 200 and results == []

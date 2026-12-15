@@ -3,7 +3,9 @@ import threading
 
 import pytest
 
-from vdh.store.db import apply_migrations, connect, transaction
+from vdh.store.db import _migration_files, apply_migrations, connect, transaction
+
+HARNESS_VERSIONS = [v for v, _, _ in _migration_files("harness")]
 
 
 def test_pragmas_are_durable(tmp_path):
@@ -25,9 +27,10 @@ def test_harness_and_product_schemas(tmp_path):
 def test_migrations_idempotent(tmp_path):
     conn = connect(tmp_path / "h.db", "harness")
     applied = [r[0] for r in conn.execute("SELECT version FROM schema_migrations ORDER BY version")]
-    assert applied == [1, 2]
+    assert applied == HARNESS_VERSIONS and HARNESS_VERSIONS[0] == 1
+    assert HARNESS_VERSIONS == list(range(1, len(HARNESS_VERSIONS) + 1))  # no gaps
     assert apply_migrations(conn, "harness") == []
-    assert conn.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0] == 2
+    assert conn.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0] == len(HARNESS_VERSIONS)
 
 
 def test_wrong_kind_refused(tmp_path):
@@ -50,7 +53,7 @@ def test_concurrent_first_open_migrates_once(tmp_path):
     [t.join() for t in ts]
     assert errors == []
     c = connect(tmp_path / "h.db", "harness")
-    assert [r[0] for r in c.execute("SELECT version FROM schema_migrations ORDER BY version")] == [1, 2]
+    assert [r[0] for r in c.execute("SELECT version FROM schema_migrations ORDER BY version")] == HARNESS_VERSIONS
 
 
 def test_transaction_rolls_back(tmp_path):

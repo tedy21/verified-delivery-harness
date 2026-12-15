@@ -83,7 +83,7 @@ def halden_mold_v1(product_id: str = "halden-trail", order_id: str = "halden-ord
         _rule("R8", "guard", ["brief.R8"], "gift recipients get credit"),
         _rule("R9", "identification", ["brief.R9"], "identify the order first"),
         _rule("R10", "threshold", ["brief.R10", "brief.sam"], "approval limit, strictly above",
-              {"approval_limit": ("money", "250.00"), "channel": ("string", "#refund-approvals")}),
+              {"approval_limit": ("money", "250.00"), "channel": ("string", "refund-approvals")}),
         _rule("R11", "handoff", ["brief.R11", "brief.rosa"], "what goes to a person",
               {"max_recent_returns": ("int", 3), "recent_days": ("int", 90)}),
         _rule("R12", "formula", ["brief.R12"], "kit part pro rata"),

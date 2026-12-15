@@ -108,15 +108,66 @@ def test_enforce_rejects_each_fault_for_its_reason(server):
     assert r.status_code == 401
 
 
-def test_enforce_rejects_repeated_webhook_id(server):
+def test_same_id_different_body_refused(server):
     base, fd = server
     with pytest.raises(BaseException):
-        # The MCP client sends several HTTP requests per call; re-using one id fails the second.
+        # The MCP client sends several different HTTP requests per call; one id for all of them is refused.
         asyncio.run(Driver(base + "/mcp", SECRET, fixed_id="msg_same").call("describe"))
-    assert any(r.reason == "repeated webhook-id" for r, _ in fd.auth_results)
+    assert any(m.get("outcome") == "mismatch" for _, m in fd.auth_results)
 
 
 def test_no_bearer_token_is_sent_or_needed(server):
     base, fd = server
     asyncio.run(Driver(base + "/mcp", SECRET).call("describe"))
     assert all(not m["has_authorization"] for _, m in fd.auth_results)
+
+
+def _raw_signed_call(tool: str, arguments: dict, wid: str) -> tuple[bytes, dict]:
+    """One MCP tools/call as raw bytes, signed as a Standard Webhook (what a retry would re-send)."""
+    import json as _json
+    from datetime import datetime, timezone
+
+    from standardwebhooks import Webhook
+
+    body = _json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                        "params": {"name": tool, "arguments": arguments}}).encode()
+    ts = int(time.time())
+    sig = Webhook(SECRET).sign(wid, datetime.fromtimestamp(ts, tz=timezone.utc), body)
+    return body, {"webhook-id": wid, "webhook-timestamp": str(ts), "webhook-signature": sig,
+                  "content-type": "application/json", "accept": "application/json, text/event-stream"}
+
+
+class CountingDispatcher:
+    """MOCK live app (L1): counts dispatches."""
+
+    def __init__(self):
+        self.calls = 0
+
+    def resolve(self, product_id):
+        from vdh.traffic.deliver import LiveVersion
+        return LiveVersion("1.0.0", "abc123")
+
+    async def dispatch(self, live, d):
+        self.calls += 1
+        return {"status": "handled", "summary": f"dispatch #{self.calls}"}
+
+
+def test_exact_resend_of_a_signed_deliver_is_answered_once(tmp_path):
+    from mocks.serve import serve
+
+    settings = Settings(vdh_home=tmp_path, vdh_registration_secret=SECRET)
+    app_ = CountingDispatcher()
+    fd = create_front_door(settings, dispatcher=app_)
+    args = {"product_id": "p1", "request_id": "req-1", "kind": "ticket.created",
+            "virtual_now": "2026-12-14T09:00:00Z", "payload": {"ticket_id": "T-1"}}
+    body, hdrs = _raw_signed_call("deliver", args, "msg_retry_1")
+    with serve(build_app(fd)) as base:
+        r1 = httpx.post(base + "/mcp", content=body, headers=hdrs)
+        r2 = httpx.post(base + "/mcp", content=body, headers=hdrs)  # Sim Hours retry: same id, same bytes
+        # A new webhook-id carrying the same request_id is caught one layer down, by deliver's request_id store.
+        body3, hdrs3 = _raw_signed_call("deliver", args, "msg_retry_2")
+        r3 = httpx.post(base + "/mcp", content=body3, headers=hdrs3)
+    assert r1.status_code == r2.status_code == r3.status_code == 200, (r1.text, r2.text, r3.text)
+    assert r2.content == r1.content and r2.headers.get("x-vdh-replayed") == "1"
+    assert '"dispatch #1"' in r1.text and '"dispatch #1"' in r3.text
+    assert app_.calls == 1

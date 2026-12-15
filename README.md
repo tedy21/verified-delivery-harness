@@ -4,10 +4,10 @@ A delivery harness for TRP2 Week 2: it takes a client's request from conversatio
 checked app, and serves that app's live traffic through a front door that implements Sim Hours
 Factory contract v1.
 
-**Status:** early build. Built so far: storage, ledger, delivery idempotency and the front door
-(the four contract tools, with Standard Webhooks signature verification). The world client, discovery, build stages,
-examiner, gate and deployment are not built yet. The front door has been tested only against our own
-mock of Sim Hours; it has **not** yet passed the real Sim Hours contract check.
+**Status:** early build. Built so far: storage, ledger, delivery idempotency, the front door
+(the four contract tools, with Standard Webhooks signature verification) the world client and the versioned mold. Discovery, build stages,
+examiner, gate and deployment are not built yet. Both have been tested only against our own
+mocks of Sim Hours; neither has been checked against the real Sim Hours service yet.
 
 ## How to start
 
@@ -46,8 +46,12 @@ src/vdh/traffic/delivery_store.py   request_id idempotency for deliver
 src/vdh/traffic/deliver.py     the deliver tool: dedupe, deadline budget, version attribution
 src/vdh/frontdoor/             MCP server (four tools), Standard Webhooks middleware, contract shapes
 src/vdh/orders/service.py      submit_order / order_status
+src/vdh/mold/                   versioned mold: schema, validator, diff, immutable version store
+src/vdh/world/client.py        outbound MCP client to a world: tools/list catalog, Bearer token, retry classes
 mocks/simhours_driver.py       a MOCK of the Sim Hours caller, for local tests only
-tests/unit, tests/failure, tests/integration   unit, crash and local front-door tests
+mocks/fake_world.py            a MOCK world with fault injection, for local tests only
+tests/unit, tests/failure      unit and crash tests (`pytest -m unit`)
+tests/integration              against our own mocks only (`pytest -m mock_integration`)
 ```
 
 ## Credits and reused code
@@ -57,7 +61,8 @@ tests/unit, tests/failure, tests/integration   unit, crash and local front-door 
 | Pydantic, pydantic-settings | pydantic.dev | MIT | — |
 | pytest, pytest-asyncio | pytest.org | MIT / Apache-2.0 | — |
 | MCP Python SDK (`mcp` 1.x) | modelcontextprotocol.io | MIT | — |
-| `standardwebhooks` (signature verification) | standardwebhooks.com | MIT | the replay guard and middleware around it are ours |
+| `standardwebhooks` (signature verification) | standardwebhooks.com | MIT | the webhook-id ledger and middleware around it are ours |
+| `jsonschema` (argument checks against the world's schemas) | python-jsonschema | MIT | — |
 | Starlette, Uvicorn, HTTPX | encode.io | BSD-3-Clause | — |
 | SQLite (Python stdlib `sqlite3`) | sqlite.org | public domain | — |
 

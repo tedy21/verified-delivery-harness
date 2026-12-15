@@ -74,6 +74,15 @@ class HaldenPipeline:
 
     async def __call__(self, order_id: str) -> None:
         req = self._request(order_id)
+        sec = self.orders.secrets.get(order_id)
+        url = (sec or {}).get("world", {}).get("mcp_url", "")
+        if sec is not None:
+            sec["product_id"] = req["product_id"]
+        if not (url.startswith("https://") or self.settings.vdh_allow_http_world):
+            # Contract guide: Check contract sends a synthetic mcp_url; never call it.
+            self.orders.set_state(order_id, "queued", stage="contract_check",
+                                  note="world mcp_url is not https; nothing built (contract check)")
+            return
         if req["kind"] == "new_product":
             await self.new_product(order_id, req)
         else:
@@ -99,7 +108,9 @@ class HaldenPipeline:
 
     def _release(self, product_id: str, version: str, commit: str, dirty: bool, note: str) -> dict[str, Any]:
         return {"product_id": product_id, "version": version, "repo_url": self.settings.vdh_repo_url or "",
-                "commit_sha": commit, "notes": note + (" (working tree had uncommitted changes)" if dirty else "")}
+                "commit_sha": commit, "notes": note + (" (working tree had uncommitted changes)" if dirty else ""),
+                **({"webhook_url": f"{self.settings.vdh_public_url.rstrip('/')}/app/{product_id}/webhooks"}
+                   if self.settings.vdh_public_url else {})}
 
     def _app(self, product_id: str, version: str, mold: Any, live: Any, commit: str) -> RefundDeskApp:
         conn = connect(self.settings.product_db_path(product_id), "product", shared=True)
