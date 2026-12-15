@@ -1,0 +1,25 @@
+# secrets
+.env
+.env.*
+!.env.example
+*.pem
+# assignment source material (not ours to publish)
+Technical Challenge-*/
+Technical Challenge-*.zip
+# runtime state
+var/
+*.db
+*.db-wal
+*.db-shm
+tests/out/
+# python
+__pycache__/
+.venv/
+.pytest_cache/
+*.egg-info/
+# private planning documents: README.md is the only public Markdown file
+*.md
+!README.md
+docs/
+CLAUDE.md
+.claude/

@@ -1,0 +1,38 @@
+[project]
+name = "verified-delivery-harness"
+version = "0.1.0"
+description = "TRP2 Week 2: a delivery harness implementing Sim Hours Factory contract v1"
+readme = "README.md"
+requires-python = ">=3.12"
+# Dependencies are added in the phase that first uses them (plan P1: mcp, httpx, uvicorn, ... arrive with P2/P3).
+dependencies = [
+    "httpx>=0.29.0",
+    "mcp>=1.20,<2",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "starlette>=1.10.0",
+    "uvicorn>=0.57.0",
+]
+
+[project.scripts]
+vdh = "vdh.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.23",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/vdh"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-q"
