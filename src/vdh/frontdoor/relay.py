@@ -183,7 +183,7 @@ class RelayHandler:
         if not dedupe:
             return {"error": {"code": "unreadable_item"}}
         body_sha = hashlib.sha256(json.dumps(
-            {k: v for k, v in item.items() if k not in ("message_id", "sent_wall_ms", "attempt", "deadline_ms")},
+            {k: v for k, v in item.items() if k not in TRANSPORT_FIELDS},
             sort_keys=True, default=str).encode()).hexdigest()
         key = f"relay:{dedupe}"
         claim, stored = self.ledger.claim(key, body_sha)
@@ -413,6 +413,21 @@ def _check_busy(e: BaseException) -> None:
         raise RelayBusy(str(e)) from e
 
 
+# Per-offer transport metadata: a re-offer of the same message carries new values (Run 4 evidence),
+# so they are not part of the body that decides "same message, different body".
+TRANSPORT_FIELDS = frozenset({"message_id", "sent_wall_ms", "attempt", "deadline_ms", "sent_at", "deadline", "delivery"})
+
+
+def claim_inflight(inflight: set[str], mid: str) -> bool:
+    """True if this message is not already being answered (and marks it); a re-offer while the first
+    offer is still in progress must not produce a second, competing reply (Run 4: Sim Hours re-offers
+    an unacked item after ~30 s and accepts whichever reply arrives first)."""
+    if not mid or mid in inflight:
+        return not mid
+    inflight.add(mid)
+    return True
+
+
 async def _poll_group(s: Any, pollers: int, stop: asyncio.Event, on_item: Any, *,
                       wait_s: float = POLL_WAIT_S, busy_retry_s: float = BUSY_RETRY_S) -> None:
     """Run `pollers` long-poll workers on session `s` until `stop` is set or one fails.
@@ -496,6 +511,8 @@ async def run_relay(fd: Any, url: str, key: str, *, pollers: int = 2, stop: asyn
         await connected.wait()
         return current["s"]
 
+    inflight: set[str] = set()
+
     async def answer(mid: str, item: dict[str, Any], received_wall: float) -> None:
         await answer_item(handler, get_session, mid, item, received_wall=received_wall, stop=stop,
                           late_log=late_replies_path(fd.settings))
@@ -512,7 +529,12 @@ async def run_relay(fd: Any, url: str, key: str, *, pollers: int = 2, stop: asyn
                     log.info("relay connected", extra={"tools": [t.name for t in tools.tools], "pollers": pollers})
 
                     def on_item(mid: str, item: dict[str, Any]) -> None:
+                        if not claim_inflight(inflight, mid):
+                            log.info("relay re-offer of an item still being answered; ignored",
+                                     extra={"message_id": mid, "delivery": item.get("delivery")})
+                            return
                         t = asyncio.create_task(answer(mid, item, time.time()))
+                        t.add_done_callback(lambda _t, m=mid: inflight.discard(m))
                         tasks.add(t)
                         t.add_done_callback(tasks.discard)
 

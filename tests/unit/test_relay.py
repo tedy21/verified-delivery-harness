@@ -193,7 +193,7 @@ def test_loop_polls_acks_and_replies(tmp_path):
         task = asyncio.create_task(run_relay(fd, f"http://127.0.0.1:{port}/relay", "swrelay.v1.test", pollers=2,
                                              stop=stop))
         for _ in range(150):
-            if "h1" in relay.replies and "c1" in relay.replies and len(relay.acked) == 3:
+            if "h1" in relay.replies and "c1" in relay.replies and len(relay.acked) >= 2:
                 break
             await asyncio.sleep(0.05)
         stop.set()
@@ -206,7 +206,9 @@ def test_loop_polls_acks_and_replies(tmp_path):
         th.join(10)
     assert relay.replies["h1"]["output"]["contract_version"] == "1"
     assert relay.replies["c1"]["output"]["status"] == "handled"
-    assert relay.acked.count("c1") == 2 and len(rec.calls) == 1  # handled once
+    # Handled once and acked. A re-offer that lands while the first is still in flight is ignored
+    # (no second, competing reply: Run 4); one that lands after is answered from the ledger and acked.
+    assert relay.acked.count("c1") in (1, 2) and len(rec.calls) == 1
     assert all(a == "Bearer swrelay.v1.test" for a in relay.auth if a)
 
 
@@ -287,3 +289,38 @@ def test_order_status_over_relay_answers_for_the_items_run(h):
     assert status("q3", "run-3")["output"]["note"] == "run-3 order"
     assert status("q1", "run-1")["output"]["note"] != "run-3 order"     # run 1's archived order
     assert status("q2", "run-2")["error"]["code"] == "tool_error"        # run 2 has none: never run 3's
+
+
+# --- Run 4 regression (01a27fef): Sim Hours re-offers an unacked item ~30 s later with the same
+# message_id but new sent_at / deadline / delivery. Observed item layout; synthetic ticket body.
+
+def test_reoffer_with_new_transport_fields_gets_the_first_answer(h):
+    handler, _, rec = h
+    args = {"product_id": "P1", "request_id": "r9", "kind": "ticket.created", "virtual_now": "2026-12-14T09:00:00Z",
+            "payload": {"ticket_id": "T9"}}
+    first_offer = {"message_id": "msg_x", "run_id": "run-1", "kind": "call", "sent_at": "2026-12-16T17:50:10Z",
+                   "deadline": "2026-12-16T17:52:10Z", "deadline_ms": 120000, "delivery": 1,
+                   "tool": "deliver", "args": args}
+    re_offer = {**first_offer, "sent_at": "2026-12-16T17:50:40Z", "deadline": "2026-12-16T17:52:40Z", "delivery": 2}
+    first = run(handler.handle(first_offer))
+    again = run(handler.handle(re_offer))
+    assert "error" not in again and again == first
+
+
+def test_changed_business_body_under_same_id_is_still_refused(h):
+    handler, *_ = h
+    base = {"message_id": "msg_y", "kind": "call", "tool": "deliver", "delivery": 1,
+            "args": {"product_id": "P1", "request_id": "r10", "kind": "ticket.created",
+                     "virtual_now": "2026-12-14T09:00:00Z", "payload": {"ticket_id": "T10"}}}
+    run(handler.handle(base))
+    changed = {**base, "delivery": 2, "args": {**base["args"], "payload": {"ticket_id": "OTHER"}}}
+    assert run(handler.handle(changed)) == {"error": {"code": "duplicate_id_different_body"}}
+
+
+def test_reoffer_while_first_offer_in_flight_is_ignored():
+    from vdh.frontdoor.relay import claim_inflight
+    inflight: set[str] = set()
+    assert claim_inflight(inflight, "msg_z") is True      # first offer starts work
+    assert claim_inflight(inflight, "msg_z") is False     # re-offer mid-work: no second, competing reply
+    inflight.discard("msg_z")                             # first offer replied and acked
+    assert claim_inflight(inflight, "msg_z") is True      # a later re-offer is answered from the ledger
