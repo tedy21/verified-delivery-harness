@@ -51,7 +51,7 @@ class Settings(BaseSettings):
     # Relay transport (no public URL): the shown-once swrelay.v1.… key and the relay MCP URL.
     vdh_relay_key: SecretStr | None = Field(default=None, validation_alias=AliasChoices("VDH_RELAY_KEY", "SIMHOURS_RELAY_KEY"))
     vdh_relay_url: str = "https://simhours.10academy.org/api/mcp/relay"
-    vdh_relay_pollers: int = 3
+    vdh_relay_pollers: int = 2
     # Contract guide: during Check contract world.mcp_url is synthetic; only https worlds are built
     # against. Mock tests set this to allow their local http world.
     vdh_allow_http_world: bool = False  # https://<tunnel>; the app webhook URL is built from it

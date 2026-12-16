@@ -255,7 +255,76 @@ async def _drain(tasks: set[asyncio.Task[Any]], timeout_s: float) -> None:
             log.error("relay reply task failed", extra={"error": repr(t.exception())[:300]})
 
 
-async def run_relay(fd: Any, url: str, key: str, *, pollers: int = 3, stop: asyncio.Event | None = None,
+POLL_WAIT_S = 10  # endpoint_inbox_next wait (guide: 0-25). A poll we abandon stays open on the server
+                 # up to this long, so a shorter wait also clears stale polls sooner.
+BUSY_RETRY_S = POLL_WAIT_S + 2  # after relay_too_many_polls: wait for stale server-side polls to expire
+
+
+class RelayBusy(RuntimeError):
+    """The relay refused a poll: too many long-polls open for this endpoint (relay_too_many_polls)."""
+
+
+def _check_busy(e: BaseException) -> None:
+    if "relay_too_many_polls" in str(e):
+        raise RelayBusy(str(e)) from e
+
+
+async def _poll_group(s: Any, pollers: int, stop: asyncio.Event, on_item: Any, *,
+                      wait_s: float = POLL_WAIT_S, busy_retry_s: float = BUSY_RETRY_S) -> None:
+    """Run `pollers` long-poll workers on session `s` until `stop` is set or one fails.
+
+    Every worker (and the stopper) is cancelled AND awaited before this returns, so the caller never
+    closes the session or starts a new group while a poll from this one is still running here. A
+    worker's own error is re-raised after cleanup. relay_too_many_polls is not a connection failure:
+    polls this client abandoned earlier stay open on the server until their wait ends, so the worker
+    waits for them to expire and polls again on the same session, instead of reconnecting (which
+    would add more polls).
+    """
+    async def poll() -> None:
+        while not stop.is_set():
+            try:
+                try:
+                    got = _result_obj(await s.call_tool("endpoint_inbox_next", {"wait_s": wait_s}))
+                except RuntimeError as e:
+                    _check_busy(e)
+                    raise
+            except RelayBusy:
+                log.warning("relay busy: too many open polls for this endpoint; waiting for them to expire",
+                            extra={"retry_s": busy_retry_s})
+                try:
+                    await asyncio.wait_for(stop.wait(), timeout=busy_retry_s)
+                except asyncio.TimeoutError:
+                    pass
+                continue
+            item = got.get("item")
+            if not isinstance(item, dict):
+                continue
+            mid = str(item.get("message_id") or "")
+            if not mid:
+                log.warning("relay item without message_id", extra={"shape": shape_of(item)})
+                continue
+            await s.call_tool("endpoint_inbox_ack", {"message_id": mid})
+            on_item(mid, item)
+
+    workers = [asyncio.create_task(poll()) for _ in range(pollers)]
+    stopper = asyncio.create_task(stop.wait())
+    err: BaseException | None = None
+    try:
+        done, _ = await asyncio.wait([*workers, stopper], return_when=asyncio.FIRST_COMPLETED)
+        for t in done:
+            if t is not stopper and not t.cancelled() and t.exception() is not None:
+                err = t.exception()
+                log.warning("relay poll worker failed", extra={"error": repr(err)[:300]})
+                break
+    finally:  # also when this coroutine itself is cancelled
+        for t in [*workers, stopper]:
+            t.cancel()
+        await asyncio.gather(*workers, stopper, return_exceptions=True)
+    if err is not None:
+        raise err
+
+
+async def run_relay(fd: Any, url: str, key: str, *, pollers: int = 2, stop: asyncio.Event | None = None,
                     shutdown_timeout_s: float = 15.0) -> None:
     """Connect, poll and answer until `stop` is set; reconnect with backoff on any failure."""
     from mcp import ClientSession
@@ -266,7 +335,10 @@ async def run_relay(fd: Any, url: str, key: str, *, pollers: int = 3, stop: asyn
     handler = RelayHandler(fd, build_mcp(fd), webhook_ledger_for(fd.settings.harness_db_path),
                            wait_s=float(fd.settings.vdh_deliver_deadline_s))
     stop = stop or asyncio.Event()
-    pollers = max(1, min(int(pollers), 4))  # guide: max 4 concurrent polls
+    # Guide: at most 4 long-polls at once. Stay at <= 2 so polls abandoned by a reconnect (still open on
+    # the server for up to POLL_WAIT_S) plus a new group never reach 4. Handling runs in its own task,
+    # so 2 pollers do not limit throughput.
+    pollers = max(1, min(int(pollers), 2))
     backoff = 1.0
     tasks: set[asyncio.Task[Any]] = set()
     current: dict[str, Any] = {}  # the live session; replies use whichever session is up
@@ -301,35 +373,20 @@ async def run_relay(fd: Any, url: str, key: str, *, pollers: int = 3, stop: asyn
                     tools = await s.list_tools()
                     current["s"] = s
                     connected.set()
+                    backoff = 1.0  # safe: every reconnect still waits at least POLL_WAIT_S
                     log.info("relay connected", extra={"tools": [t.name for t in tools.tools], "pollers": pollers})
-                    backoff = 1.0
 
-                    async def poll() -> None:
-                        while not stop.is_set():
-                            got = _result_obj(await s.call_tool("endpoint_inbox_next", {"wait_s": 20}))
-                            item = got.get("item")
-                            if not isinstance(item, dict):
-                                continue
-                            mid = str(item.get("message_id") or "")
-                            if not mid:
-                                log.warning("relay item without message_id", extra={"shape": shape_of(item)})
-                                continue
-                            await s.call_tool("endpoint_inbox_ack", {"message_id": mid})
-                            t = asyncio.create_task(answer(mid, item))
-                            tasks.add(t)
-                            t.add_done_callback(tasks.discard)
+                    def on_item(mid: str, item: dict[str, Any]) -> None:
+                        t = asyncio.create_task(answer(mid, item))
+                        tasks.add(t)
+                        t.add_done_callback(tasks.discard)
 
-                    workers = [asyncio.create_task(poll()) for _ in range(pollers)]
-                    stopper = asyncio.create_task(stop.wait())
-                    done, _ = await asyncio.wait([*workers, stopper], return_when=asyncio.FIRST_COMPLETED)
-                    for t in [*workers, stopper]:
-                        t.cancel()
-                    if stop.is_set():  # no new work is polled now; finish started replies on the live session
-                        await _drain(tasks, shutdown_timeout_s)
-                    connected.clear()
-                    for t in done:
-                        if t is not stopper and t.exception():
-                            raise t.exception()  # type: ignore[misc]
+                    try:
+                        await _poll_group(s, pollers, stop, on_item)  # all its polls end before it returns
+                    finally:
+                        if stop.is_set():  # no new work is polled now; finish started replies on this session
+                            await _drain(tasks, shutdown_timeout_s)
+                        connected.clear()  # only after the pollers have terminated
         except asyncio.CancelledError:
             connected.clear()
             raise
@@ -337,7 +394,12 @@ async def run_relay(fd: Any, url: str, key: str, *, pollers: int = 3, stop: asyn
             connected.clear()
             if stop.is_set():
                 break
-            log.warning("relay connection lost; reconnecting", extra={"error": repr(e)[:300], "backoff_s": backoff})
-            await asyncio.sleep(backoff)
+            # Wait at least one poll wait: polls of the old session may still be open on the server.
+            delay = max(backoff, float(POLL_WAIT_S))
+            log.warning("relay connection lost; reconnecting", extra={"error": repr(e)[:300], "delay_s": delay})
+            try:
+                await asyncio.wait_for(stop.wait(), timeout=delay)
+            except asyncio.TimeoutError:
+                pass
             backoff = min(backoff * 2, 30.0)
     await _drain(tasks, 0 if not connected.is_set() else shutdown_timeout_s)  # nothing left running
