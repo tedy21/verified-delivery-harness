@@ -92,20 +92,32 @@ def test_reply_that_never_gets_through_is_not_acked():
     assert out == "unsent" and "ack" not in s.events
 
 
-def test_processing_past_the_deadline_is_reported_not_hidden(caplog):
+def test_processing_past_the_deadline_still_replies_records_and_acks(caplog, tmp_path):
+    # An answer is never dropped: it is sent late, logged as an ERROR, recorded durably, then acked.
+    import json
     caplog.set_level(logging.INFO, logger="vdh.relay")
-    s = Session()
-    out = run(answer_item(Handler(work_s=0.3), getter(s), "m1", item(deadline_in=0.1),
-                          received_wall=time.time(), retry_pause_s=0))
-    assert out == "expired" and "reply-start" not in s.events and s.events == ["ack"]
+    s, late = Session(status="expired"), tmp_path / "relay" / "late_replies.jsonl"
+    it = {**item(deadline_in=0.1, kind="call"), "args": {"request_id": "TK-1"}}
+    out = run(answer_item(Handler(work_s=0.3), getter(s), "m1", it, received_wall=time.time(),
+                          retry_pause_s=0, late_log=late))
+    assert out == "replied" and s.events == ["reply-start", "reply-done", "ack"]
     assert any(r.levelno == logging.ERROR and "past its deadline" in r.getMessage() for r in caplog.records)
+    (row,) = [json.loads(x) for x in late.read_text().splitlines()]
+    assert row["message_id"] == "m1" and row["request_id"] == "TK-1" and row["late_s"] > 0
+
+
+def test_late_reply_that_never_gets_through_is_not_acked(tmp_path):
+    s = Session(reply_fails=2)
+    out = run(answer_item(Handler(work_s=0.2), getter(s), "m1", item(deadline_in=0.05),
+                          received_wall=time.time(), retry_pause_s=0, late_log=tmp_path / "late.jsonl"))
+    assert out == "unsent" and "ack" not in s.events  # re-offered; the ledger answers with the first result
 
 
 def test_relay_saying_expired_is_logged_as_an_error(caplog):
     caplog.set_level(logging.INFO, logger="vdh.relay")
     s = Session(status="expired")
     run(answer_item(Handler(), getter(s), "m1", item(), received_wall=time.time(), retry_pause_s=0))
-    assert any(r.levelno == logging.ERROR and "relay said expired" in r.getMessage() for r in caplog.records)
+    assert any(r.levelno == logging.ERROR and "after the deadline" in r.getMessage() for r in caplog.records)
 
 
 def test_ack_failure_after_a_reply_is_not_fatal():

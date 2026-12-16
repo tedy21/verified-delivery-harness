@@ -26,6 +26,7 @@ import logging
 import re
 import time
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any
 
 from vdh.frontdoor.auth import Claim, WebhookLedger, webhook_ledger_for
@@ -301,6 +302,10 @@ async def _drain(tasks: set[asyncio.Task[Any]], timeout_s: float) -> None:
             log.error("relay reply task failed", extra={"error": repr(t.exception())[:300]})
 
 
+def late_replies_path(settings: Any) -> Path:
+    return Path(settings.home) / "relay" / "late_replies.jsonl"
+
+
 def _ms(a: float, b: float) -> int:
     return int(round((b - a) * 1000))
 
@@ -321,12 +326,14 @@ def transport_lag_ms(item: dict[str, Any], received_wall: float) -> int | None:
 
 async def answer_item(handler: Any, get_session: Any, mid: str, item: dict[str, Any], *,
                       received_wall: float, stop: asyncio.Event | None = None,
-                      reconnect_wait_s: float = 10.0, retry_pause_s: float = 1.0) -> str:
-    """Handle one relay item, send its reply, and only then ack it. Returns the outcome:
-    "replied" (reply accepted, ack attempted), "expired" (deadline passed before a reply could be sent:
-    acked so it is not re-offered forever, logged as an ERROR), or "unsent" (no reply got through and no
-    ack: Sim Hours re-offers it and the durable ledger answers with the first result, never a second
-    action). `get_session` waits for and returns the live session."""
+                      reconnect_wait_s: float = 10.0, retry_pause_s: float = 1.0,
+                      late_log: Path | None = None) -> str:
+    """Handle one relay item, send its reply, and only then ack it. Returns "replied" (reply accepted, then
+    ack attempted) or "unsent" (no reply got through, no ack: Sim Hours re-offers it and the durable ledger
+    answers with the first result, never a second action). `get_session` waits for and returns the session.
+
+    A reply past its deadline is still sent (the answer is never dropped; the work is already in the
+    ledger), logged as an ERROR, and appended to `late_log` (JSON lines), which preflight reports."""
     t0 = time.monotonic()
     lag = transport_lag_ms(item, received_wall)
     reply = await handler.handle(item)
@@ -335,10 +342,9 @@ async def answer_item(handler: Any, get_session: Any, mid: str, item: dict[str, 
                               "process_ms": _ms(t0, t1)}
     for attempt in (1, 2):
         left = time_left(item)
-        if left is not None and left <= 0:
-            log.error("relay reply past its deadline; not sent", extra={**timing, "late_s": round(-left, 3)})
-            await _ack(get_session, mid, timing, reconnect_wait_s)
-            return "expired"
+        if left is not None and left <= 0 and "late_s" not in timing:
+            timing["late_s"] = round(-left, 3)
+            log.error("relay reply past its deadline; sending it anyway", extra=timing)
         if stop is not None and stop.is_set() and get_session(peek=True) is None:
             log.warning("relay stopped before the reply could be sent", extra=timing)
             return "unsent"
@@ -348,8 +354,9 @@ async def answer_item(handler: Any, get_session: Any, mid: str, item: dict[str, 
             res = _result_obj(await s.call_tool("endpoint_reply", {"message_id": mid, **reply}))
             timing.update(reply_ms=_ms(t2, time.monotonic()), left_at_reply_s=None if left is None else round(left, 3),
                           relay_status=res.get("status"), error=(reply.get("error") or {}).get("code"))
-            if res.get("status") == "expired":
-                log.error("relay reply arrived after the deadline (relay said expired)", extra=timing)
+            if res.get("status") == "expired" or "late_s" in timing:
+                log.error("relay reply arrived after the deadline", extra=timing)
+                _record_late(late_log, mid, item, timing)
             else:
                 log.info("relay reply sent", extra=timing)
             await _ack(get_session, mid, timing, reconnect_wait_s)
@@ -361,6 +368,21 @@ async def answer_item(handler: Any, get_session: Any, mid: str, item: dict[str, 
             await asyncio.sleep(retry_pause_s)
     log.warning("relay reply not delivered; not acked, so the item is re-offered", extra=timing)
     return "unsent"
+
+
+def _record_late(path: Path | None, mid: str, item: dict[str, Any], timing: dict[str, Any]) -> None:
+    """Durable trace of a late answer (no secrets: ids, kinds and timings only)."""
+    if path is None:
+        return
+    args = item.get("args") if isinstance(item.get("args"), dict) else {}
+    row = {"at": datetime.now(timezone.utc).isoformat(), "message_id": mid, "run_id": item.get("run_id"),
+           "request_id": args.get("request_id"), **{k: v for k, v in timing.items() if k != "error"}}
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a") as f:
+            f.write(json.dumps(row, default=str) + "\n")
+    except OSError as e:
+        log.error("could not record a late relay reply", extra={"error": str(e)})
 
 
 async def _ack(get_session: Any, mid: str, timing: dict[str, Any], wait_s: float) -> None:
@@ -475,7 +497,8 @@ async def run_relay(fd: Any, url: str, key: str, *, pollers: int = 2, stop: asyn
         return current["s"]
 
     async def answer(mid: str, item: dict[str, Any], received_wall: float) -> None:
-        await answer_item(handler, get_session, mid, item, received_wall=received_wall, stop=stop)
+        await answer_item(handler, get_session, mid, item, received_wall=received_wall, stop=stop,
+                          late_log=late_replies_path(fd.settings))
 
     while not stop.is_set():
         try:

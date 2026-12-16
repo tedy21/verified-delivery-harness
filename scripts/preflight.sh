@@ -31,6 +31,9 @@ echo "== approved payments"
 sp=$(uv run python -c 'from vdh.config import Settings; from vdh.pipeline.halden import stranded_payments as s; print(len(s(Settings())))' 2>/dev/null)
 [[ $sp == 0 ]] && ok "no approved payment left unpaid" || bad "approved payments left unpaid by an earlier process: ${sp:-unknown} (a person must pay or close them)"
 
+lr=$(uv run python -c 'from vdh.config import Settings; from vdh.frontdoor.relay import late_replies_path as p; f=p(Settings()); print(sum(1 for _ in open(f)) if f.exists() else 0)' 2>/dev/null)
+[[ $lr == 0 ]] && ok "no late relay replies recorded" || warn "late relay replies recorded: ${lr:-unknown} (var/relay/late_replies.jsonl; review them)"
+
 echo "== URLs"
 relay_url=$(uv run python -c 'from vdh.config import Settings; print(Settings().vdh_relay_url)' 2>/dev/null)
 [[ $relay_url == https://simhours.10academy.org/* ]] && ok "relay URL $relay_url" || bad "relay URL unexpected: $relay_url"
