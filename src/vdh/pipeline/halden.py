@@ -59,18 +59,24 @@ TOPICS: list[tuple[str, int | None, str, str, str, list[tuple[str, str]]]] = [
      r"\bR10\b", [("tomas", "What is the approval limit for a single refund or credit?")]),
     ("R1", 6, "ivy", "What is the refund window for an unused return, and from which day do you count it?", r"\bR1\b", [
         ("ivy", "How many days after delivery can an unused item be returned for a full refund?")]),
-    ("R2", 7, "ivy", "What is the rule for late returns?", r"\bR2\b", [
+    ("R2", 7, "ivy", "How do we handle late returns?", r"\bR2\b", [  # reference run 01a27f05: drew R2
+        ("ivy", "What is the rule for late returns?"),
         ("ivy", "Late returns: do unused items sent back late get store credit or an exchange instead of a refund?"),
         ("ivy", "When an unused item comes back after 30 days, do we offer store credit or an exchange, and up to which day?")]),
     ("R3", 8, "ivy", "How do you handle a defective item: how long is it covered and what do we offer first?", r"\bR3\b", [
         ("ivy", "What is the rule for defective items?")]),
     ("R4", 9, "ivy", "Which items are final sale, and how do we answer a return request for them?", r"\bR4\b", [
         ("ivy", "What is the rule for final-sale items?")]),
-    ("R7", 10, "ivy", "What is the rule for incomplete returns?", r"\bR7\b", [
+    ("R7", 10, "ivy", "What deduction applies for missing parts or incomplete items?", r"\bR7\b", [  # ref: drew R7
+        ("ivy", "What is the rule for incomplete returns?"),
         ("ivy", "An item comes back without some of the parts it was sold with: how much do we deduct?")]),
     ("R8", 11, "ivy", "How should we handle a return of an item that was bought as a gift?", r"\bR8\b", [
         ("ivy", "What does a gift recipient get when they return an item?")]),
-    ("R9", 12, "ivy", "What is the rule for identification?", r"\bR9\b", [
+    # ref 01a27f05: this exact wording drew R9 (Run 3's "What must a customer give us..." drew R7 three times).
+    ("R9", 12, "ivy", "What customer or order identification is required first, how should merged/duplicate tickets "
+                      "be handled, and what exact reply format, clause citation, sign-off signature, and ticket "
+                      "statuses are required?", r"\bR9\b", [
+        ("ivy", "What is the rule for identification?"),
         ("ivy", "Identification: what must a return have, an order number or an email that matches the order?"),
         ("ivy", "How does a customer identify their order to us: order number, email address, or both?")]),
     ("R12", 13, "ivy", "How do we refund one part of a kit or bundle that was bought together?", r"\bR12\b", [
@@ -78,11 +84,16 @@ TOPICS: list[tuple[str, int | None, str, str, str, list[tuple[str, str]]]] = [
     ("replies", None, "ivy", "How should our replies to customers be written and signed?", r"Halden Trail Support", []),
     ("errors", 16, "sam", "What errors should we expect from the help desk, and how should we retry?", r"\b503\b", [
         ("sam", "Does the help desk ever return 503, and what should we do then?")]),
-    ("idempotency", 14, "sam", "Do money calls such as refunds and credits need idempotency keys?",
+    ("idempotency", 14, "sam", "How do approval.decided and refund.settled webhooks arrive, can deliveries/events "
+                               "repeat, and how should 503 service_unavailable errors be retried with idempotency "
+                               "keys?",  # ref 01a27f05: drew "Put an idempotency key on every money call"
      r"(?i)idempotency key[s]? on|every money call|each money call|every payment call needs", [
+         ("sam", "Do money calls such as refunds and credits need idempotency keys?"),
          ("sam", "How do we make sure a payment call is never applied twice?"),
          ("tomas", "How do we avoid repeat refunds when a call is retried?")]),
-    ("approval_channel", 15, "sam", "Which team chat channel do approval requests go to?", r"(?i)refund-approvals", [
+    ("approval_channel", 15, "sam", "How do `refund.settled` webhooks and `approval.decided` events work?",  # ref: channel
+     r"(?i)refund-approvals", [
+        ("sam", "Which team chat channel do approval requests go to?"),
         ("sam", "Where do approvals go?")]),
     ("approval_twice", 17, "sam", "How do approval decisions reach our software, and can the same decision arrive twice?",
      r"(?i)twice|more than once|duplicate|again", [

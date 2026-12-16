@@ -20,17 +20,17 @@ class World:
 
 
 async def read(order_id):
-    me = SimpleNamespace(fmap=F.load(), world=World(), _customers={})
+    me = SimpleNamespace(fmap=F.load(), world=World(), _returns_customer={}, _credit_customer={})
     me._last_order_shape = None
-    facts, _ = await RefundDeskApp._order(me, {"order_id": order_id, "text": ""})
-    return facts, me._customers
+    facts, _ = await RefundDeskApp._order(me, {"id": "T-1", "order_id": order_id, "text": ""})
+    return facts, me._credit_customer  # keyed by ticket id since the benchmark fix (16 Dec)
 
 
 async def test_plain_order():
     o, cust = await read("HO-131")
     assert o.order_id == "HO-131" and o.delivered_on.isoformat() == "2026-12-08" and not o.gift
     assert [(ln.line_id, ln.price_paid, ln.already_refunded) for ln in o.lines] == [("L1", D("24"), D("0"))]
-    assert o.shipping_fee == 0 and cust == {"HO-131": "cust-131"}
+    assert o.shipping_fee == 0 and cust == {"T-1": "cust-131"}
 
 
 async def test_ship_line_becomes_shipping_fee():

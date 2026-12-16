@@ -82,7 +82,7 @@ class World:
 
 def _decisions(tid):
     t = REAL["tickets"][tid]
-    me = SimpleNamespace(fmap=F.load(), world=World(), _customers={}, _last_order_shape=None)
+    me = SimpleNamespace(fmap=F.load(), world=World(), _returns_customer={}, _credit_customer={}, _last_order_shape=None)
     order, _ = asyncio.run(RefundDeskApp._order(me, {"id": tid, **t}))
     reading = read(t["text"], order)
     opened = parse_vt(t["ticket"]["created_at"]).date()

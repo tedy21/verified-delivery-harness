@@ -88,7 +88,7 @@ class EnvelopedWorld:
 @pytest.mark.parametrize("tid", sorted(R3["tickets"]))
 def test_every_run3_order_reads_through_the_envelope(tid):
     t = R3["tickets"][tid]
-    me = SimpleNamespace(fmap=F.load(), world=EnvelopedWorld(), _customers={}, _last_order_shape=None)
+    me = SimpleNamespace(fmap=F.load(), world=EnvelopedWorld(), _returns_customer={}, _credit_customer={}, _last_order_shape=None)
     order, _ = asyncio.run(RefundDeskApp._order(me, {"id": tid, **t}))
     if tid == "TK-106":  # no order number, email matches no order: R9 (brief E6)
         assert order is None

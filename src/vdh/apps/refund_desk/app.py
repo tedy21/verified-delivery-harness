@@ -167,7 +167,11 @@ class RefundDeskApp:
         self.conn = conn
         self._lock = threading.RLock()
         self.journal = Journal(conn, product_id, world_idempotency_verified=world_idempotency_verified)
-        self._customers: dict[str, str] = {}  # order id -> customer id (payments_credit, customer_returns)
+        # ticket id -> customer ids. Return history: the ticket's customer (live catalog: "customer id, as on
+        # the ticket"). Store credit: the gift recipient (the ticket's customer) on a gift order (R8), else the
+        # order's customer. A 95-point reference run credited the buyer on gift orders and missed TK-107/126.
+        self._returns_customer: dict[str, str] = {}
+        self._credit_customer: dict[str, str] = {}
         self.journal._lock = self._lock  # one lock for every use of this shared connection
         self.holds = Holds(conn, self._lock)
         self.policies = policies_from_mold(mold)
@@ -295,6 +299,16 @@ class RefundDeskApp:
                 if r["summary"] != "help desk unavailable; will retry":
                     return
             log.error("help desk still unavailable; ticket needs a person", extra={"request_id": ctx.request_id})
+            # Never leave it silent (TK-122 stayed 503 in Run 3 and in the 95-point reference run, which gave
+            # no answer). No money moves; a person is told, if the help desk accepts the note at all.
+            tid = F.pick_opt(payload, self.fmap["delivery"]["ticket_id"])
+            if tid:
+                try:
+                    await self._to_person(str(tid), "the help desk would not return this ticket (503) after "
+                                                    "repeated retries; nothing was decided or paid")
+                except WorldError as e:
+                    log.error("could not hand the unreadable ticket to a person", extra={"ticket_id": tid,
+                                                                                        "error": str(e)})
         t = asyncio.get_running_loop().create_task(again())
         self._background.add(t)
         t.add_done_callback(self._background.discard)
@@ -344,9 +358,14 @@ class RefundDeskApp:
         facts = OrderFacts(str(F.pick(raw, o["id"], "order id")), F.pick_opt(raw, o["email"]),
                            bool(F.pick_opt(raw, o["gift"], False)), parse_day(F.pick(raw, o["delivered_on"], "delivery date")),
                            shipping_fee, bool(F.pick_opt(raw, o["open_dispute"], False)), tuple(lines))
-        cust = F.pick_opt(raw, o["customer"]) or F.pick_opt(ticket, self.fmap["ticket"]["customer"])
-        if cust is not None:
-            self._customers[facts.order_id] = str(cust)
+        order_cust = F.pick_opt(raw, o["customer"])
+        ticket_cust = F.pick_opt(ticket, self.fmap["ticket"]["customer"])
+        tid = str(ticket.get("id", ""))
+        if (ticket_cust or order_cust) is not None:
+            self._returns_customer[tid] = str(ticket_cust or order_cust)
+        credit_to = (ticket_cust or order_cust) if facts.gift else (order_cust or ticket_cust)
+        if credit_to is not None:
+            self._credit_customer[tid] = str(credit_to)
         return facts, raw
 
     async def _process(self, ctx: Ctx, tid: str, ticket: dict[str, Any], opened_at: datetime) -> dict[str, Any]:
@@ -367,7 +386,7 @@ class RefundDeskApp:
         if order is not None:
             # R11: more than 3 returns in 90 days goes to a person. History we cannot read (no customer id,
             # a failed call, an unreadable answer) is never taken as "none": the ticket goes to a person.
-            customer = self._customers.get(order.order_id)
+            customer = self._returns_customer.get(tid)
             recent = -1
             if customer:
                 try:
@@ -481,7 +500,7 @@ class RefundDeskApp:
         line = next((ln for ln in order.lines if ln.line_id == m.line_id), None)
         cap = (line.price_paid - line.already_refunded) if line else order.shipping_fee
         line_id = m.line_id or self.fmap.get("ship_line", "SHIP")
-        extra = {"customer": self._customers.get(order.order_id)} if tool == "payments_credit" else {}
+        extra = {"customer": self._credit_customer.get(tid)} if tool == "payments_credit" else {}
         return {"tool": tool, "args": F.args(self.fmap, tool, order_id=order.order_id, line_id=line_id,
                                              amount=F.to_world(self.fmap, m.amount),
                                              reason=f"ticket {tid}: {m.kind} ({line_id})", **extra),
