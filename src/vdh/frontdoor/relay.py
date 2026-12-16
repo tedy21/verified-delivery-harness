@@ -23,6 +23,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import re
 import time
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -32,6 +33,45 @@ from vdh.frontdoor.contract import Deliver
 from vdh.traffic.deliver import CALLER_DEADLINE, NOT_STARTED
 
 log = logging.getLogger("vdh.relay")
+
+# Webhook types whose layout has never been observed live; their key names (never values) are logged.
+LAYOUT_LOGGED = frozenset({"approval.decided", "refund.settled"})
+_SAFE_KEY = re.compile(r"[A-Za-z_][A-Za-z_.-]{0,39}")  # no digits: a key that looks like an id is not shown
+
+
+def _keys(obj: Any) -> list[str]:
+    """Sorted key names of a dict, at most 40. A key that is not a plain field name (digits, odd
+    characters, long) could itself be data, e.g. a dict keyed by id, so it is shown as "<key>"."""
+    if not isinstance(obj, dict):
+        return []
+    return sorted({k if isinstance(k, str) and _SAFE_KEY.fullmatch(k) else "<key>" for k in list(obj)[:40]})
+
+
+def _shape(v: Any) -> Any:
+    """One level deeper: a dict's key names, a list's element type; else the type name. Never a value."""
+    if isinstance(v, dict):
+        return _keys(v)
+    if isinstance(v, list):
+        return [f"list[{type(v[0]).__name__}]", *(_keys(v[0]) if v and isinstance(v[0], dict) else [])]
+    return type(v).__name__
+
+
+def webhook_layout(item: Any, body: Any) -> dict[str, Any]:
+    """Key names and value types of a relay webhook item, its envelope and its data. No values."""
+    data = body.get("data") if isinstance(body, dict) else None
+    return {"item_keys": _keys(item), "envelope_keys": _keys(body), "data_keys": _keys(data),
+            "data_shape": {k: _shape(data[k]) for k in _keys(data) if k in data} if isinstance(data, dict) else
+            type(data).__name__}
+
+
+def _log_layout(item: Any, body: Any) -> None:
+    """Never raises: logging must not change or block webhook handling."""
+    try:
+        kind = body.get("type") if isinstance(body, dict) else None
+        if kind in LAYOUT_LOGGED:
+            log.info("relay webhook layout", extra={"kind": kind, "layout": webhook_layout(item, body)})
+    except Exception:
+        log.warning("relay webhook layout not logged")
 
 MAX_OUTPUT = 64 * 1024
 TOOLS = ("describe", "submit_order", "order_status", "deliver")
@@ -205,6 +245,7 @@ class RelayHandler:
                 body = inner
         if not isinstance(body, dict) or not isinstance(body.get("type"), str):
             raise RelayItemError("unreadable_item", "webhook without {type, data}")
+        _log_layout(item, body)
         product = _first(item, "product_id") or _first(body, "product_id") or self._product_for(
             _first(item, "run_id") or _first(body, "run_id"))
         if not product:
