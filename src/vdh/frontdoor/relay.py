@@ -24,16 +24,40 @@ import hashlib
 import json
 import logging
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from vdh.frontdoor.auth import Claim, WebhookLedger, webhook_ledger_for
 from vdh.frontdoor.contract import Deliver
+from vdh.traffic.deliver import CALLER_DEADLINE, NOT_STARTED
 
 log = logging.getLogger("vdh.relay")
 
 MAX_OUTPUT = 64 * 1024
 TOOLS = ("describe", "submit_order", "order_status", "deliver")
+REPLY_MARGIN_S = 2.0  # time kept back for endpoint_reply to reach Sim Hours
+
+
+def time_left(item: dict[str, Any], now: datetime | None = None) -> float | None:
+    """Seconds until the item's own absolute `deadline` (observed on real items, 16 Dec). None when
+    the item has no readable deadline: then only the configured deadline applies (documented
+    default: 60 s, scenario max 300 s)."""
+    raw = item.get("deadline")
+    if not isinstance(raw, str):
+        return None
+    try:
+        dl = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dl.tzinfo is None:
+        dl = dl.replace(tzinfo=timezone.utc)
+    return (dl - (now or datetime.now(timezone.utc))).total_seconds()
+
+
+def seconds_left(item: dict[str, Any], now: datetime | None = None) -> float | None:
+    """Time for the work itself: time_left less REPLY_MARGIN_S, which is kept for endpoint_reply."""
+    left = time_left(item, now)
+    return None if left is None else left - REPLY_MARGIN_S
 
 
 def shape_of(v: Any, depth: int = 0) -> Any:
@@ -110,7 +134,11 @@ class RelayHandler:
             return {"error": {"code": "unsupported_kind"}}
 
         mid = str(_first(item, "message_id", "id") or "")
-        dedupe = _first(item, "webhook_id") or _first(_as_obj(item.get("headers")) or {}, "webhook-id") or mid
+        args = _as_obj(item.get("args")) if isinstance(item.get("args"), (dict, str)) else {}
+        args = args if isinstance(args, dict) else {}
+        hdrs = _as_obj(item.get("headers") or args.get("headers")) or {}
+        dedupe = (_first(item, "webhook_id") or _first(args, "webhook_id")
+                  or (_first(hdrs, "webhook-id", "webhook_id") if isinstance(hdrs, dict) else None) or mid)
         if not dedupe:
             return {"error": {"code": "unreadable_item"}}
         body_sha = hashlib.sha256(json.dumps(
@@ -119,7 +147,9 @@ class RelayHandler:
         key = f"relay:{dedupe}"
         claim, stored = self.ledger.claim(key, body_sha)
         t0 = time.monotonic()
-        while claim is Claim.IN_PROGRESS and time.monotonic() - t0 < self.wait_s:
+        work_left = seconds_left(item)
+        wait_s = self.wait_s if work_left is None else max(0.0, min(self.wait_s, work_left))
+        while claim is Claim.IN_PROGRESS and time.monotonic() - t0 < wait_s:
             await asyncio.sleep(0.2)
             claim, stored = self.ledger.claim(key, body_sha)
         if claim is Claim.DONE and stored is not None:
@@ -130,6 +160,8 @@ class RelayHandler:
         if claim is Claim.IN_PROGRESS:
             return {"error": {"code": "in_progress"}}
 
+        work_left = seconds_left(item)
+        token = CALLER_DEADLINE.set(None if work_left is None else time.monotonic() + work_left)
         try:
             reply = await (self._call(item) if kind == "call" else self._webhook(item, str(dedupe)))
         except RelayItemError as e:
@@ -140,6 +172,11 @@ class RelayHandler:
             self.ledger.release(key)
             log.exception("relay item failed", extra={"kind": kind})
             return {"error": {"code": "tool_error", "message": str(e)[:300]}}
+        finally:
+            CALLER_DEADLINE.reset(token)
+        if (reply.get("output") or {}).get("summary") == NOT_STARTED:
+            self.ledger.release(key)  # nothing was done: a re-offer or retry must be processed, not replayed
+            return reply
         raw = json.dumps(reply).encode()
         if len(raw) > MAX_OUTPUT:
             reply = {"error": {"code": "output_too_large"}}
@@ -158,9 +195,14 @@ class RelayHandler:
 
     async def _webhook(self, item: dict[str, Any], webhook_id: str) -> dict[str, Any]:
         """World -> app webhook over the relay (guide: "sent as kind: webhook over relay")."""
-        body = _as_obj(_first(item, "body", "payload", "data", "event", "webhook")) or item
-        if isinstance(body, dict) and "type" not in body and isinstance(_as_obj(body.get("body")), dict):
-            body = _as_obj(body["body"])
+        # Accepted layouts, and why: `args` (where real relay call items carry their content, observed
+        # 16 Dec), `body` = the documented envelope {type, timestamp, data}, and {headers, body} (the
+        # documented Standard Webhooks HTTP shape) inside either. Nothing else is guessed at.
+        body = _as_obj(_first(item, "args", "body")) or item
+        if isinstance(body, dict) and "type" not in body:
+            inner = _as_obj(body.get("body"))
+            if isinstance(inner, dict):
+                body = inner
         if not isinstance(body, dict) or not isinstance(body.get("type"), str):
             raise RelayItemError("unreadable_item", "webhook without {type, data}")
         product = _first(item, "product_id") or _first(body, "product_id") or self._product_for(
@@ -197,7 +239,24 @@ def _result_obj(res: Any) -> dict[str, Any]:
     return {}
 
 
-async def run_relay(fd: Any, url: str, key: str, *, pollers: int = 3, stop: asyncio.Event | None = None) -> None:
+async def _drain(tasks: set[asyncio.Task[Any]], timeout_s: float) -> None:
+    """Give started replies a bounded chance to finish; cancel and report what is left."""
+    if not tasks:
+        return
+    done, pending = await asyncio.wait(list(tasks), timeout=timeout_s)
+    for t in pending:
+        t.cancel()
+    if pending:
+        await asyncio.gather(*pending, return_exceptions=True)
+        log.warning("relay stopped with unfinished replies; cancelled", extra={"cancelled": len(pending),
+                                                                              "finished": len(done)})
+    for t in done:
+        if not t.cancelled() and t.exception() is not None:
+            log.error("relay reply task failed", extra={"error": repr(t.exception())[:300]})
+
+
+async def run_relay(fd: Any, url: str, key: str, *, pollers: int = 3, stop: asyncio.Event | None = None,
+                    shutdown_timeout_s: float = 15.0) -> None:
     """Connect, poll and answer until `stop` is set; reconnect with backoff on any failure."""
     from mcp import ClientSession
     from mcp.client.streamable_http import streamablehttp_client
@@ -210,6 +269,29 @@ async def run_relay(fd: Any, url: str, key: str, *, pollers: int = 3, stop: asyn
     pollers = max(1, min(int(pollers), 4))  # guide: max 4 concurrent polls
     backoff = 1.0
     tasks: set[asyncio.Task[Any]] = set()
+    current: dict[str, Any] = {}  # the live session; replies use whichever session is up
+    connected = asyncio.Event()
+
+    async def answer(mid: str, item: dict[str, Any]) -> None:
+        reply = await handler.handle(item)
+        for attempt in (1, 2):
+            left = time_left(item)  # the margin was kept for exactly this send
+            if left is not None and left <= 0:
+                log.warning("relay reply past its deadline; not sent", extra={"kind": item.get("kind")})
+                return
+            if stop.is_set() and not connected.is_set():
+                log.warning("relay stopped before the reply could be sent", extra={"kind": item.get("kind")})
+                return
+            try:
+                await asyncio.wait_for(connected.wait(), timeout=10)
+                res = _result_obj(await current["s"].call_tool("endpoint_reply", {"message_id": mid, **reply}))
+                log.info("relay reply sent", extra={"kind": item.get("kind"), "relay_status": res.get("status"),
+                                                    "error": (reply.get("error") or {}).get("code")})
+                return
+            except Exception as e:  # noqa: BLE001 - one retry on the (re)connected session
+                log.warning("relay reply failed", extra={"kind": item.get("kind"), "attempt": attempt,
+                                                         "error": repr(e)[:300]})
+                await asyncio.sleep(1.0)
 
     while not stop.is_set():
         try:
@@ -217,18 +299,10 @@ async def run_relay(fd: Any, url: str, key: str, *, pollers: int = 3, stop: asyn
                 async with ClientSession(r, w, read_timeout_seconds=timedelta(seconds=45)) as s:
                     await s.initialize()
                     tools = await s.list_tools()
+                    current["s"] = s
+                    connected.set()
                     log.info("relay connected", extra={"tools": [t.name for t in tools.tools], "pollers": pollers})
                     backoff = 1.0
-
-                    async def answer(mid: str, item: dict[str, Any]) -> None:
-                        reply = await handler.handle(item)
-                        try:
-                            res = _result_obj(await s.call_tool("endpoint_reply", {"message_id": mid, **reply}))
-                        except Exception as e:  # noqa: BLE001
-                            log.warning("relay reply failed", extra={"kind": item.get("kind"), "error": repr(e)[:300]})
-                            return
-                        log.info("relay reply sent", extra={"kind": item.get("kind"), "relay_status": res.get("status"),
-                                                            "error": (reply.get("error") or {}).get("code")})
 
                     async def poll() -> None:
                         while not stop.is_set():
@@ -250,14 +324,20 @@ async def run_relay(fd: Any, url: str, key: str, *, pollers: int = 3, stop: asyn
                     done, _ = await asyncio.wait([*workers, stopper], return_when=asyncio.FIRST_COMPLETED)
                     for t in [*workers, stopper]:
                         t.cancel()
+                    if stop.is_set():  # no new work is polled now; finish started replies on the live session
+                        await _drain(tasks, shutdown_timeout_s)
+                    connected.clear()
                     for t in done:
                         if t is not stopper and t.exception():
                             raise t.exception()  # type: ignore[misc]
         except asyncio.CancelledError:
+            connected.clear()
             raise
         except BaseException as e:  # noqa: BLE001 - keep the relay up; log and reconnect
+            connected.clear()
             if stop.is_set():
                 break
             log.warning("relay connection lost; reconnecting", extra={"error": repr(e)[:300], "backoff_s": backoff})
             await asyncio.sleep(backoff)
             backoff = min(backoff * 2, 30.0)
+    await _drain(tasks, 0 if not connected.is_set() else shutdown_timeout_s)  # nothing left running

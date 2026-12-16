@@ -216,3 +216,55 @@ def test_real_relay_item_layout_16_dec():
             "deadline": "2026-12-16T03:52:24Z", "deadline_ms": 10000, "delivery": 1,
             "tool": "order_status", "args": {"order_id": "o1"}}
     assert parse_call(real) == ("order_status", {"order_id": "o1"})
+
+
+def test_deliver_answers_deferred_inside_the_relay_items_deadline(tmp_path):
+    """A slow app must not push the reply past the item's own deadline (real items carry `deadline`)."""
+    from datetime import datetime, timedelta, timezone
+
+    class Slow(Recorder):
+        async def dispatch(self, live, d):
+            await asyncio.sleep(5)
+            return await super().dispatch(live, d)
+
+    s = Settings(vdh_home=tmp_path, vdh_deliver_deadline_s=120)
+    fd = create_front_door(s, dispatcher=Slow())
+    handler = RelayHandler(fd, build_mcp(fd), webhook_ledger_for(s.harness_db_path), wait_s=120)
+    dl = (datetime.now(timezone.utc) + timedelta(seconds=3.5)).isoformat()
+    item = {"message_id": "m1", "kind": "call", "deadline": dl, "deadline_ms": 3500, "tool": "deliver",
+            "args": {"product_id": "P1", "request_id": "r1", "kind": "ticket.created",
+                     "virtual_now": "2026-12-14T09:00:00Z", "payload": {}}}
+    t0 = time.monotonic()
+    out = run(handler.handle(item))
+    assert time.monotonic() - t0 < 3.0  # 3.5 s deadline less the 2 s reply margin (floored at 0.5 s)
+    assert out["output"]["status"] == "deferred"
+
+
+def test_seconds_left_reads_absolute_deadline():
+    from datetime import datetime, timezone
+    from vdh.frontdoor.relay import seconds_left
+    now = datetime(2026, 12, 16, 3, 52, 14, tzinfo=timezone.utc)
+    assert seconds_left({"deadline": "2026-12-16T03:52:24Z"}, now) == 8.0
+    assert seconds_left({"deadline_ms": 10000}, now) is None
+
+
+@pytest.mark.parametrize("layout", ["args", "args_headers_body", "body"])
+def test_webhook_item_layouts_reach_the_app_once(h, layout):
+    handler, fd, rec = h
+    run(handler.handle({"message_id": "m0", "kind": "call", "tool": "submit_order",
+                        "arguments": sample_order(product_id=None)}))
+    ev = {"type": "approval.decided", "timestamp": "2026-12-14T10:00:00Z",
+          "data": {"approval_id": "a1", "subject": "TK-102", "amount": 41200, "decision": "approved", "by": "tomas"}}
+    item = {"args": {"args": {"product_id": "P1", "webhook_id": "w1", **ev}},
+            "args_headers_body": {"args": {"headers": {"webhook-id": "w1"}, "body": ev}, "product_id": "P1"},
+            "body": {"webhook_id": "w1", "product_id": "P1", "body": ev}}[layout]
+    a = run(handler.handle({"message_id": "m1", "kind": "webhook", **item}))
+    b = run(handler.handle({"message_id": "m2", "kind": "webhook", **item}))  # duplicate approval event
+    assert a["output"]["status"] == "handled" and a == b
+    assert [c[0] for c in rec.calls] == ["wh:w1"]
+
+
+def test_summary_capped_at_2000_chars():
+    from vdh.traffic.deliver import DeliverService
+    out = DeliverService._out("r1", {"status": "handled", "summary": "x" * 5000})
+    assert len(out.summary) == 2000

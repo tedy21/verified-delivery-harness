@@ -141,6 +141,16 @@ class DeliveryStore:
             return json.loads(row["result_json"])
 
     @_locked
+    def abandon(self, product_id: str, request_id: str) -> bool:
+        """Undo a NEW claim that was never dispatched (its caller's deadline passed first), so a retry
+        with the same request_id is processed. Never touches a done row."""
+        with transaction(self.conn):
+            cur = self.conn.execute(
+                "DELETE FROM deliveries WHERE product_id=? AND request_id=? AND state='in_flight'",
+                (product_id, request_id))
+            return cur.rowcount == 1
+
+    @_locked
     def get(self, product_id: str, request_id: str) -> sqlite3.Row | None:
         return self.conn.execute(
             "SELECT * FROM deliveries WHERE product_id=? AND request_id=?", (product_id, request_id)

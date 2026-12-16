@@ -23,6 +23,8 @@ version served the request.
 from __future__ import annotations
 
 import asyncio
+import contextvars
+import json
 import logging
 import time
 from dataclasses import dataclass
@@ -35,6 +37,13 @@ from vdh.traffic.delivery_store import BeginState, DeliveryStore
 log = logging.getLogger("vdh.traffic")
 
 NO_VERSION = "none"
+
+# The caller's own deadline for this delivery, as a time.monotonic() value, already less the time the
+# caller keeps back to send its reply. Set per call by the relay from the item's deadline. None: only
+# the configured budget applies (the HTTPS path, where Sim Hours waits on the open request).
+CALLER_DEADLINE: contextvars.ContextVar[float | None] = contextvars.ContextVar("caller_deadline", default=None)
+
+NOT_STARTED = "deadline passed before the delivery could start; not started and not recorded"
 
 
 @dataclass(frozen=True)
@@ -63,14 +72,36 @@ class NoLiveVersions:
 
 class DeliverService:
     def __init__(self, store: DeliveryStore, dispatcher: Dispatcher, *, deadline_s: float,
-                 fraction: Decimal = Decimal("0.75")) -> None:
+                 fraction: Decimal = Decimal("0.75"), clock: Any = time.monotonic) -> None:
         self.store = store
         self.dispatcher = dispatcher
         self.budget_s = float(Decimal(str(deadline_s)) * fraction)
+        self.clock = clock
         self._background: set[asyncio.Task[Any]] = set()
 
+    def _deadline(self, started: float) -> float:
+        """The earlier of our own budget and the caller's deadline. No floor: an expired caller
+        deadline stays expired."""
+        own = started + self.budget_s
+        caller = CALLER_DEADLINE.get()
+        return own if caller is None else min(own, caller)
+
+    def _not_started(self, d: Deliver) -> DeliverOut:
+        # Contract statuses are handled/deferred/rejected. Nothing was started and nothing is stored,
+        # so the contract's retry with the same request_id is processed normally.
+        log.warning("delivery not started: caller deadline passed",
+                    extra={"product_id": d.product_id, "request_id": d.request_id})
+        return DeliverOut(request_id=d.request_id, status="rejected", served_by_version=NO_VERSION,
+                          summary=NOT_STARTED)
+
     async def deliver(self, d: Deliver) -> DeliverOut:
-        started = time.monotonic()
+        started = self.clock()
+        deadline = self._deadline(started)
+        if deadline <= started:
+            row = self.store.get(d.product_id, d.request_id)
+            if row is not None and row["state"] == "done":  # a finished first result is still the answer
+                return self._out(d.request_id, json.loads(row["result_json"]))
+            return self._not_started(d)
         begin = self.store.begin(d.product_id, d.request_id, d.payload, kind=d.kind,
                                  virtual_now=None if d.virtual_now is None else str(d.virtual_now))
         if begin.payload_mismatch:
@@ -79,7 +110,8 @@ class DeliverService:
         if begin.state is BeginState.DONE:
             return self._out(d.request_id, begin.result)  # type: ignore[arg-type]
         if begin.state is BeginState.IN_FLIGHT:
-            stored = await self.store.wait_done(d.product_id, d.request_id, timeout_s=self.budget_s + 1.0)
+            stored = await self.store.wait_done(d.product_id, d.request_id,
+                                                timeout_s=max(0.0, deadline - self.clock()))
             if stored is not None:
                 return self._out(d.request_id, stored)
             # The original dispatch stores its answer within the same budget, so this means the
@@ -90,6 +122,9 @@ class DeliverService:
             return DeliverOut(request_id=d.request_id, status="deferred", served_by_version=NO_VERSION,
                               summary="still processing")
 
+        if self.clock() >= deadline:  # the deadline passed while claiming: release the claim, start nothing
+            self.store.abandon(d.product_id, d.request_id)
+            return self._not_started(d)
         live = self.dispatcher.resolve(d.product_id)
         if live is None:
             result = {"status": "rejected", "summary": "no live version for this product",
@@ -99,7 +134,7 @@ class DeliverService:
             return self._out(d.request_id, stored)
 
         task = asyncio.get_running_loop().create_task(self.dispatcher.dispatch(live, d))
-        remaining = max(0.0, self.budget_s - (time.monotonic() - started))
+        remaining = max(0.0, deadline - self.clock())
         try:
             app_result = await asyncio.wait_for(asyncio.shield(task), timeout=remaining)
             result = {"status": app_result["status"], "summary": str(app_result.get("summary", ""))}
@@ -133,7 +168,7 @@ class DeliverService:
     def _out(request_id: str, stored: dict[str, Any]) -> DeliverOut:
         return DeliverOut(request_id=request_id, status=stored["status"],
                           served_by_version=stored.get("served_by_version", NO_VERSION),
-                          summary=stored.get("summary", ""))
+                          summary=str(stored.get("summary", ""))[:2000])  # contract: summary <= 2,000 chars
 
     async def drain(self) -> None:
         if self._background:
