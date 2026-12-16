@@ -100,9 +100,81 @@ class ToolInfo:
 class CallResult:
     tool: str
     outcome: Outcome  # OK or TOOL_ERROR
-    data: Any  # structured content, else parsed JSON text, else text
+    data: Any  # structured content, else parsed JSON text, else text (Sim Hours envelope removed)
     text: str
     attempts: int
+    replayed: bool = False  # the world said this write was a replay of an earlier one (envelope flag)
+
+
+_ENVELOPE_KEYS = {"ok", "data", "error", "grade"}
+_UNAVAILABLE = {"unavailable", "service_unavailable"}
+
+
+class EnvelopeKind(str, Enum):
+    PLAIN = "plain"            # not a Sim Hours envelope: the world's own answer, used as is
+    OK = "ok"                  # envelope, status ok: `response` is the answer
+    ERROR = "error"            # envelope refused or failed: a tool error, never a success
+    UNAVAILABLE = "unavailable"  # envelope says the service did not serve it (503): safe to resend, same key
+    MALFORMED = "malformed"    # looks like an envelope but is not a complete one: fail closed
+
+
+@dataclass(frozen=True)
+class Envelope:
+    kind: EnvelopeKind
+    response: Any
+    replayed: bool = False
+    status: str | None = None
+
+
+def classify_envelope(data: Any) -> Envelope:
+    """Sim Hours wraps world tool results (Halden Run 3, 16 Dec, recorded in the run's journal):
+        {"ok": bool, "data": {"status", "replayed", "response", "tool"}, "error", "grade"}
+    Only that exact top level is treated as an envelope: a dict whose keys include "ok" (a bool) and "data"
+    and are all among ok/data/error/grade. Business answers that merely contain "ok", "status" or
+    "response" keys (e.g. {"ok": true, "status": "with_person"}) are PLAIN. Nothing is searched recursively.
+    The help-desk outage in Run 3 came back with status "unavailable" and the response
+    {"error": "service_unavailable", "status": 503}."""
+    if not (isinstance(data, dict) and {"ok", "data"} <= set(data) <= _ENVELOPE_KEYS
+            and isinstance(data["ok"], bool)):
+        # Not enveloped. Fail closed on a bare error body (found 16 Dec: a bare
+        # {"error": "service_unavailable", "status": 503} was read as a successful payment).
+        if isinstance(data, dict) and _says_unavailable(None, data):
+            return Envelope(EnvelopeKind.UNAVAILABLE, data)
+        if isinstance(data, dict) and data.get("error"):
+            return Envelope(EnvelopeKind.ERROR, data)
+        return Envelope(EnvelopeKind.PLAIN, data)
+    inner, err = data["data"], data.get("error")
+    if not isinstance(inner, dict) or "response" not in inner:
+        if _says_unavailable(err, None):
+            return Envelope(EnvelopeKind.UNAVAILABLE, inner)
+        # ok:false / an error with no response is a refusal; ok:true without a response is not an answer.
+        return Envelope(EnvelopeKind.ERROR if (data["ok"] is False or err) else EnvelopeKind.MALFORMED, inner)
+    status = inner.get("status")
+    status = str(status).lower() if status is not None else None
+    response, replayed = inner["response"], inner.get("replayed") is True
+    if status in _UNAVAILABLE or _says_unavailable(err, response):
+        return Envelope(EnvelopeKind.UNAVAILABLE, response, replayed, status)
+    if data["ok"] is True and not err and status in ("ok", None):
+        return Envelope(EnvelopeKind.OK, response, replayed, status)
+    # ok:false, an error, or any status other than ok: fail closed (a refused payment is never confirmed).
+    return Envelope(EnvelopeKind.ERROR, response, replayed, status)
+
+
+def _says_unavailable(err: Any, response: Any) -> bool:
+    for v in (err, response):
+        if isinstance(v, dict):
+            if str(v.get("error", "")).lower() in _UNAVAILABLE or v.get("status") == 503 or v.get("code") == 503:
+                return True
+        elif isinstance(v, str) and v.lower() in _UNAVAILABLE:
+            return True
+    return False
+
+
+def unwrap_envelope(data: Any) -> tuple[Any, bool, bool, str | None]:
+    """(response, is_error, replayed, status). An unavailable or malformed envelope counts as an error here;
+    WorldClient.call retries the unavailable case itself before it ever returns."""
+    e = classify_envelope(data)
+    return e.response, e.kind not in (EnvelopeKind.PLAIN, EnvelopeKind.OK), e.replayed, e.status
 
 
 @dataclass
@@ -235,37 +307,72 @@ class WorldClient:
         return info, args
 
     async def call(self, tool: str, args: dict[str, Any] | None = None, *,
-                   idempotency_key: str | None = None, deadline_s: float | None = None) -> CallResult:
+                   idempotency_key: str | None = None, deadline_s: float | None = None,
+                   once: bool = False) -> CallResult:
+        """`once`: a single attempt that may use the whole deadline, never resent (ask_person: a resent
+        question reaches the person again; Run 3 asked R6 twice and R9 three times this way)."""
         info, full_args = self._prepare(tool, args or {}, idempotency_key)
-        res, attempts = await self._with_retries(
-            tool, lambda s: s.call_tool(tool, full_args), write=info.is_write,
-            idempotency_key=idempotency_key, deadline_s=deadline_s, count=True)
+        end = time.monotonic() + (deadline_s if deadline_s is not None else self.timeout_s * self.max_attempts)
+        attempts, delay = 0, 0.5
+        while True:
+            res, n = await self._with_retries(
+                tool, lambda s: s.call_tool(tool, full_args), write=info.is_write,
+                idempotency_key=idempotency_key, deadline_s=max(0.1, end - time.monotonic()), count=True,
+                once=once)
+            attempts += n
+            text, data = self._parse(res)
+            env = classify_envelope(data)
+            if env.kind is not EnvelopeKind.UNAVAILABLE:
+                break
+            # The service said it did not serve this call (brief and Sam: "the help desk sometimes returns
+            # 503, so retry ... repeat the same call with the same idempotency key"). Nothing happened, so the
+            # same call with the same key is resent; on a deadline it is reported as unavailable.
+            log.warning("world service unavailable", extra={"tool": tool, "attempt": attempts,
+                                                            "status": env.status})
+            wait = min(delay * (1 + random.random()), 4.0)
+            if once or time.monotonic() + wait >= end or attempts >= self.max_attempts * 3:
+                raise WorldUnavailable(f"{tool}: service unavailable (503) until the deadline; "
+                                       f"last answer {json.dumps(data, default=str)[:300]}")
+            await asyncio.sleep(wait)
+            delay = min(delay * 2, 4.0)
+        ok = env.kind in (EnvelopeKind.PLAIN, EnvelopeKind.OK) and not res.isError
+        if not ok and env.kind is not EnvelopeKind.PLAIN:
+            text = json.dumps(data, default=str)  # keep the whole refusal (status, error, response) for diagnosis
+        outcome = Outcome.OK if ok else Outcome.TOOL_ERROR
+        log.info("world call", extra={"tool": tool, "outcome": outcome.value, "attempts": attempts,
+                                      "write": info.is_write, "idempotency_key": idempotency_key,
+                                      "envelope": env.kind.value, "envelope_status": env.status,
+                                      "replayed": env.replayed})
+        return CallResult(tool, outcome, env.response, text, attempts, env.replayed)
+
+    @staticmethod
+    def _parse(res: Any) -> tuple[str, Any]:
+        """Structured MCP content if present, else the JSON text, else the plain text."""
         text = " ".join(getattr(c, "text", "") for c in (res.content or []))
         data: Any = res.structuredContent
         if isinstance(data, dict) and set(data) == {"result"}:
             data = data["result"]
-        if data is None:
+        if data is None or isinstance(data, str):
+            raw = text if data is None else data
             try:
-                data = json.loads(text)
+                parsed = json.loads(raw)
+                data = parsed if isinstance(parsed, (dict, list)) or data is None else raw
             except ValueError:
-                data = text
-        outcome = Outcome.TOOL_ERROR if res.isError else Outcome.OK
-        log.info("world call", extra={"tool": tool, "outcome": outcome.value, "attempts": attempts,
-                                      "write": info.is_write, "idempotency_key": idempotency_key})
-        return CallResult(tool, outcome, data, text, attempts)
+                data = raw
+        return text, data
 
     async def _with_retries(self, label: str, fn: Any, *, write: bool, idempotency_key: str | None = None,
-                            deadline_s: float | None = None, count: bool = False) -> Any:
+                            deadline_s: float | None = None, count: bool = False, once: bool = False) -> Any:
         end = time.monotonic() + (deadline_s if deadline_s is not None else self.timeout_s * self.max_attempts)
         delay = 0.2
-        for attempt in range(1, self.max_attempts + 1):
+        for attempt in range(1, (1 if once else self.max_attempts) + 1):
             remaining = end - time.monotonic()
             if remaining <= 0:
                 break
             exchanges: list[_Exchange] = []
             timed_out = False
             try:
-                res = await self._session_call(fn, exchanges, min(self.timeout_s, remaining))
+                res = await self._session_call(fn, exchanges, remaining if once else min(self.timeout_s, remaining))
                 return (res, attempt) if count else res
             except TimeoutError:
                 timed_out = True

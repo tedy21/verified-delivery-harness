@@ -180,3 +180,17 @@ def test_connection_refused_is_not_sent_and_retried_then_unavailable():
     c = client(url, timeout_s=0.5, max_attempts=3)
     with pytest.raises(WorldUnavailable):
         run(c.connect())
+
+
+def test_sim_hours_result_envelope_is_removed(world):
+    # Halden Run 3 (16 Dec): every world result came as {ok, data: {status, replayed, response, tool}, ...}.
+    w, url = world
+    w.envelope = "ok"
+    c = client(url)
+
+    async def go():
+        await c.connect()
+        return await c.call("records_get", {"record_id": next(iter(w.records))})
+
+    res = run(go())
+    assert res.outcome is Outcome.OK and set(res.data) == {"record_id", "value"} and res.replayed is False

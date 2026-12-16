@@ -85,6 +85,8 @@ class QA(Record):
     virtual_now: str | None = None
     asked_at: str
     informs: list[str] = []
+    requirement: int | None = None  # inferred Sim Hours requirement number (pipeline/halden.py TOPICS)
+    disclosed: bool | None = None  # the reply stated what the question targeted (not merely asked)
 
 
 class Delivery(Record):

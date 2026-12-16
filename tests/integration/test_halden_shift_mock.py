@@ -178,8 +178,9 @@ def test_mock_halden_shift_end_to_end(shift):
     pid = acc["product_id"]
     st = wait_state(drv, "ord-new", "live")
     assert st["state"] == "live", st
-    from vdh.pipeline.halden import QUESTIONS
-    assert [c["tool"] for c in world.factory_calls].count("ask_person") == len(QUESTIONS) <= 60
+    from vdh.pipeline.halden import ALTERNATES, MAX_QUESTIONS, QUESTIONS
+    n_asked = [c["tool"] for c in world.factory_calls].count("ask_person")
+    assert len(QUESTIONS) <= n_asked <= min(MAX_QUESTIONS, len(QUESTIONS) + sum(map(len, ALTERNATES.values())))
     mbc = [c for c in world.factory_calls if c["tool"] == "mark_build_complete"]
     assert len(mbc) == 1 and mbc[0]["release"]["version"] == "1"
 

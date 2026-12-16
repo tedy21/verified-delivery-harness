@@ -266,6 +266,64 @@ class Journal:
                 return "conflict"
             return row["state"]
 
+    # --- payment after approval: pending until paid, or escalated ---------------------------------------
+
+    def approval(self, approval_key: str) -> dict[str, Any] | None:
+        with self._lock:
+            row = self.conn.execute("SELECT * FROM approvals WHERE approval_key=?", (approval_key,)).fetchone()
+        return dict(row) if row else None
+
+    def payment_failed(self, approval_key: str, error: str) -> int:
+        """Record one failed payment round (nothing paid in it); returns the number of failed rounds."""
+        with self._lock, transaction(self.conn):
+            self.conn.execute(
+                "INSERT INTO approval_payments(approval_key, failed_rounds, last_error, updated_at) VALUES (?,1,?,?) "
+                "ON CONFLICT(approval_key) DO UPDATE SET failed_rounds=failed_rounds+1, last_error=excluded.last_error, "
+                "updated_at=excluded.updated_at", (approval_key, error[:500], utcnow()))
+            return int(self.conn.execute("SELECT failed_rounds FROM approval_payments WHERE approval_key=?",
+                                         (approval_key,)).fetchone()[0])
+
+    def payment_escalate(self, approval_key: str, error: str) -> None:
+        with self._lock, transaction(self.conn):
+            self.conn.execute(
+                "INSERT INTO approval_payments(approval_key, last_error, escalated_at, updated_at) VALUES (?,?,?,?) "
+                "ON CONFLICT(approval_key) DO UPDATE SET last_error=excluded.last_error, "
+                "escalated_at=COALESCE(approval_payments.escalated_at, excluded.escalated_at), "
+                "updated_at=excluded.updated_at", (approval_key, error[:500], utcnow(), utcnow()))
+
+    def payment_claim(self, approval_key: str, owner: str, lease_s: float) -> bool:
+        """Take the one-worker lease on an approved payment. False while another worker's lease is live.
+        One SQL statement, so two workers (threads, apps or processes on one database) cannot both win."""
+        from datetime import datetime, timedelta, timezone
+        now = utcnow()
+        until = (datetime.now(timezone.utc) + timedelta(seconds=lease_s)).isoformat(timespec="microseconds")
+        with self._lock, transaction(self.conn):
+            cur = self.conn.execute(
+                "INSERT INTO approval_payments(approval_key, claimed_by, claim_until, updated_at) VALUES (?,?,?,?) "
+                "ON CONFLICT(approval_key) DO UPDATE SET claimed_by=excluded.claimed_by, "
+                "claim_until=excluded.claim_until, updated_at=excluded.updated_at "
+                "WHERE approval_payments.claimed_by IS NULL OR approval_payments.claimed_by=excluded.claimed_by "
+                "OR approval_payments.claim_until < ?", (approval_key, owner, until, now, now))
+            return cur.rowcount == 1
+
+    def payment_release(self, approval_key: str, owner: str) -> None:
+        with self._lock, transaction(self.conn):
+            self.conn.execute("UPDATE approval_payments SET claimed_by=NULL, claim_until=NULL WHERE approval_key=? "
+                              "AND claimed_by=?", (approval_key, owner))
+
+    def payment_escalated(self, approval_key: str) -> bool:
+        with self._lock:
+            row = self.conn.execute("SELECT escalated_at FROM approval_payments WHERE approval_key=?",
+                                    (approval_key,)).fetchone()
+        return bool(row and row[0])
+
+    def approvals_pending_payment(self) -> list[dict[str, Any]]:
+        """Approved, not paid, not handed to a person: what a restarted app must finish."""
+        with self._lock:
+            return [dict(r) for r in self.conn.execute(
+                "SELECT a.* FROM approvals a LEFT JOIN approval_payments p ON p.approval_key=a.approval_key "
+                "WHERE a.state='approved' AND p.escalated_at IS NULL ORDER BY a.updated_at")]
+
     def mark_executed(self, approval_key: str) -> None:
         with self._lock, transaction(self.conn):
             self.conn.execute("UPDATE approvals SET state='executed', updated_at=? WHERE approval_key=? "

@@ -9,7 +9,7 @@ bad() { printf '  FAIL  %s\n' "$1"; fail=1; }
 warn(){ printf '  WARN  %s\n' "$1"; }
 
 echo "== code"
-if out=$(uv run pytest -q -p no:warnings -o addopts="" 2>&1 | tail -1); [[ $out == *passed* && $out != *failed* && $out != *error* ]]; then ok "tests: $out"; else bad "tests: $out"; fi
+if out=$(uv run pytest -q -p no:warnings -o addopts="" 2>&1 | tail -1); [[ $out == *passed* && ! $out =~ [0-9]+\ (failed|errors?) ]]; then ok "tests: $out"; else bad "tests: $out"; fi
 git diff --check >/dev/null 2>&1 && ok "git diff --check clean" || bad "whitespace errors (git diff --check)"
 
 echo "== git"
@@ -26,6 +26,10 @@ pub=$(uv run python -c 'from vdh.config import Settings; print(bool(Settings().v
 [[ $pub == False ]] && ok "VDH_PUBLIC_URL empty (relay transport)" || warn "VDH_PUBLIC_URL is set; relay transport does not use it"
 dl=$(grep -E '^VDH_DELIVER_DEADLINE_S=' .env 2>/dev/null | tail -1 | cut -d= -f2-)
 [[ ${dl:-60} == 120 ]] && ok "deliver deadline 120 s (brief: Halden Trail)" || warn "deliver deadline is ${dl:-60} s; the brief says 120 s"
+
+echo "== approved payments"
+sp=$(uv run python -c 'from vdh.config import Settings; from vdh.pipeline.halden import stranded_payments as s; print(len(s(Settings())))' 2>/dev/null)
+[[ $sp == 0 ]] && ok "no approved payment left unpaid" || bad "approved payments left unpaid by an earlier process: ${sp:-unknown} (a person must pay or close them)"
 
 echo "== URLs"
 relay_url=$(uv run python -c 'from vdh.config import Settings; print(Settings().vdh_relay_url)' 2>/dev/null)

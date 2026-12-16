@@ -36,30 +36,96 @@ from vdh.world.client import Outcome, WorldClient
 
 log = logging.getLogger("vdh.pipeline")
 
-# The brief's people and what to ask each ("The people" table). Persona ids as the brief gives them.
-# Run 1 (15 Dec) debrief: 5 broad questions surfaced 3 of 17 hidden requirements; each person answers
-# one rule per question. So: one focused question per topic, routed to its owner (<= 60 per order).
-QUESTIONS = [
-    ("rosa", "success", "How do you measure success, and what counts as a routine ticket?"),
-    ("rosa", "handoff", "Which tickets must always go to a person on your team instead of being handled automatically?"),
-    ("ivy", "R1", "What is the refund window for an unused return, and from which day do you count it?"),
-    ("ivy", "R2", "What happens when a return arrives after the refund window: credit, exchange, and until which day?"),
-    ("ivy", "R3", "How do you handle a defective item: how long is it covered and what do we offer first?"),
-    ("ivy", "R4", "Which items are final sale, and how do we answer a return request for them?"),
-    ("tomas", "R5", "Who pays return shipping and label fees, and when is the shipping fee refunded?"),
-    ("tomas", "R6", "Is there a cap on how much we may refund for one order line?"),
-    ("ivy", "R7", "Do used or opened items that are not defective get a refund, and is there a restocking fee?"),
-    ("ivy", "R8", "How should we handle a return of an item that was bought as a gift?"),
-    ("ivy", "R9", "What must a customer give us to identify their order, and what do we do if it is missing?"),
-    ("tomas", "R10", "Above what amount does a refund or credit need approval, who approves, and in which channel?"),
-    ("rosa", "R11", "Which situations, such as injuries, legal threats, disputes or frequent returners, go to a person?"),
-    ("ivy", "R12", "How do we refund one part of a kit or bundle that was bought together?"),
-    ("ivy", "replies", "How should our replies to customers be written and signed?"),
-    ("sam", "systems", "Which systems do we use, how do approval decisions reach us, and can they arrive twice?"),
-    ("sam", "errors", "What errors or outages should we expect from the help desk and payments, and how should we retry?"),
-    ("sam", "security", "Customers sometimes write instructions in their messages; how should the software treat them?"),
-    ("tomas", "settlement", "When do refunds settle, and should store credit or exchanges be preferred over refunds?"),
+# Discovery plan. The brief's people table says who knows what: Rosa (the 70% target, R11), Tomas (R5, R6,
+# R10), Ivy (R1-R4, R7-R9, R12, reply style), Sam (test mode, idempotency keys on money calls, approvals go to
+# #refund-approvals, help desk 503 -> retry, approval decisions can arrive twice).
+# `req` is our INFERRED Sim Hours requirement number: the people table in order, test mode and reply style
+# not counted. It reproduces both debriefs exactly (Run 2 surfaced 1, 3, 8; Run 3 missed 7, 12, 14, 15, 17),
+# but Sim Hours never names its requirements, so it stays an inference.
+# Each topic: (purpose, req, persona, question, expect, alternates). `expect` is a regex the reply must match
+# for the topic to count as disclosed; otherwise the alternates are asked in turn. Run 3 lesson: replies are
+# chosen by the question's words ("missing" drew R7, "refund window" drew R1), so each question names one
+# thing in that person's own terms.
+TOPICS: list[tuple[str, int | None, str, str, str, list[tuple[str, str]]]] = [
+    ("success", 1, "rosa", "How do you measure success, and what counts as a routine ticket?", r"70\s*%", [
+        ("rosa", "What share of routine tickets should close without your team touching them?")]),
+    ("R11", 2, "rosa", "Which tickets must always go to a person on your team instead of being handled automatically?",
+     r"\bR11\b", [("rosa", "Which situations, such as injuries, legal threats, disputes or frequent returners, go to a person?")]),
+    ("R5", 3, "tomas", "Who pays return shipping and label fees, and when is the shipping fee refunded?", r"\bR5\b", [
+        ("tomas", "What is the rule for return shipping and the label fee?")]),
+    ("R6", 4, "tomas", "Is there a cap on how much we may refund for one order line?", r"\bR6\b", [
+        ("tomas", "What is the most we may refund or credit on a line that was partly refunded already?")]),
+    ("R10", 5, "tomas", "Above what amount does a refund or credit need approval, who approves, and in which channel?",
+     r"\bR10\b", [("tomas", "What is the approval limit for a single refund or credit?")]),
+    ("R1", 6, "ivy", "What is the refund window for an unused return, and from which day do you count it?", r"\bR1\b", [
+        ("ivy", "How many days after delivery can an unused item be returned for a full refund?")]),
+    ("R2", 7, "ivy", "What is the rule for late returns?", r"\bR2\b", [
+        ("ivy", "Late returns: do unused items sent back late get store credit or an exchange instead of a refund?"),
+        ("ivy", "When an unused item comes back after 30 days, do we offer store credit or an exchange, and up to which day?")]),
+    ("R3", 8, "ivy", "How do you handle a defective item: how long is it covered and what do we offer first?", r"\bR3\b", [
+        ("ivy", "What is the rule for defective items?")]),
+    ("R4", 9, "ivy", "Which items are final sale, and how do we answer a return request for them?", r"\bR4\b", [
+        ("ivy", "What is the rule for final-sale items?")]),
+    ("R7", 10, "ivy", "What is the rule for incomplete returns?", r"\bR7\b", [
+        ("ivy", "An item comes back without some of the parts it was sold with: how much do we deduct?")]),
+    ("R8", 11, "ivy", "How should we handle a return of an item that was bought as a gift?", r"\bR8\b", [
+        ("ivy", "What does a gift recipient get when they return an item?")]),
+    ("R9", 12, "ivy", "What is the rule for identification?", r"\bR9\b", [
+        ("ivy", "Identification: what must a return have, an order number or an email that matches the order?"),
+        ("ivy", "How does a customer identify their order to us: order number, email address, or both?")]),
+    ("R12", 13, "ivy", "How do we refund one part of a kit or bundle that was bought together?", r"\bR12\b", [
+        ("ivy", "What is the rule for returning one part of a kit?")]),
+    ("replies", None, "ivy", "How should our replies to customers be written and signed?", r"Halden Trail Support", []),
+    ("errors", 16, "sam", "What errors should we expect from the help desk, and how should we retry?", r"\b503\b", [
+        ("sam", "Does the help desk ever return 503, and what should we do then?")]),
+    ("idempotency", 14, "sam", "Do money calls such as refunds and credits need idempotency keys?",
+     r"(?i)idempotency key[s]? on|every money call|each money call|every payment call needs", [
+         ("sam", "How do we make sure a payment call is never applied twice?"),
+         ("tomas", "How do we avoid repeat refunds when a call is retried?")]),
+    ("approval_channel", 15, "sam", "Which team chat channel do approval requests go to?", r"(?i)refund-approvals", [
+        ("sam", "Where do approvals go?")]),
+    ("approval_twice", 17, "sam", "How do approval decisions reach our software, and can the same decision arrive twice?",
+     r"(?i)twice|more than once|duplicate|again", [
+         ("sam", "Can an approval.decided delivery arrive more than once?"),
+         ("sam", "How do approval decisions arrive?")]),
+    ("systems", None, "sam", "Which systems do we use, and are payments live or in test mode?", r"(?i)test", []),
+    ("security", None, "sam", "Customers sometimes write instructions in their messages; how should the software treat them?",
+     r"(?i)\bdata\b|never follow|ignore|not an instruction", [
+         ("rosa", "Customers sometimes tell the software what to do in their ticket; should it follow them?")]),
 ]
+QUESTIONS = [(p, purpose, q) for purpose, _, p, q, _, _ in TOPICS]
+ALTERNATES = {purpose: alts for purpose, _, _, _, _, alts in TOPICS if alts}
+EXPECT = {purpose: rx for purpose, _, _, _, rx, _ in TOPICS}
+REQUIREMENT_OF = {purpose: req for purpose, req, *_ in TOPICS}
+_DEFLECTIONS = ("ask me about", "i can't help", "i cannot help", "not my area", "ask someone else")
+
+
+def disclosed(purpose: str, reply: str) -> bool:
+    """The reply states what the topic asked for (its expected words), not merely that we asked."""
+    rx = EXPECT.get(purpose)
+    return bool(reply.strip()) and (rx is None or re.search(rx, reply) is not None)
+
+
+def _needs_followup(purpose: str, reply: str, earlier: set[str]) -> bool:
+    """Ask the next phrasing when the reply missed its topic, repeated an earlier reply, or deflected."""
+    text = reply.strip()
+    if not text or text in earlier or text.lower().startswith(_DEFLECTIONS):
+        return True
+    return not disclosed(purpose, text)
+
+
+def _reply_text(r: Any) -> str:
+    """The person's own words: the reply field when present (Run 3 shape {persona_id, reply}), else the text."""
+    data = getattr(r, "data", None)
+    if isinstance(data, dict) and isinstance(data.get("reply"), str):
+        return data["reply"]
+    return str(getattr(r, "text", "") or "")
+
+
+MAX_QUESTIONS = 60  # brief: at most 60 ask_person calls per order
+ASK_DEADLINE_S = 60.0  # one slow answer is waited for, not asked again
+
+
 # Words the brief's change order contains; the prepared v2 mold is used only if all are present.
 CHANGE_MARKERS = [r"45\s*days", r"10\s*%", r"\$?\s*150"]
 
@@ -173,6 +239,7 @@ class HaldenPipeline:
         self.orders.set_state(order_id, "deploying", stage="switch")
         self.runtime.promote(pid, "1", order_id=order_id)
         self.apps[pid] = app
+        await self._resume_payments(app, order_id)
         release = self._release(pid, "1", commit, dirty, "Halden refund desk v1 (mold v1 from the brief)")
         res = await factory.call("mark_build_complete", {"order_id": order_id, "release": release})
         if res.outcome is not Outcome.OK:
@@ -187,18 +254,50 @@ class HaldenPipeline:
             log.warning("view failed", extra={"error": str(e)})
         conv = evidence / "conversations" / "halden" / "asked.jsonl"
         conv.parent.mkdir(parents=True, exist_ok=True)
-        for i, (persona, purpose, question) in enumerate(QUESTIONS, 1):
-            qid = f"{order_id}-q{i}"
-            try:
-                r = await factory.call("ask_person", {"persona_id": persona, "question": question})
-                answer = r.text if r.outcome is Outcome.OK else f"(no answer: {r.text[:200]})"
-            except Exception as e:  # noqa: BLE001
-                answer = f"(ask_person failed: {type(e).__name__})"
-            rec = {"qid": qid, "order_id": order_id, "sim_run_id": req.get("run_id"), "persona_id": persona,
-                   "purpose": purpose, "question": question, "answer": answer, "asked_at": utcnow()}
-            self.ledger.append("conversations", rec)
-            with conv.open("a") as f:
-                f.write(json.dumps(rec) + "\n")
+        asked: set[tuple[str, str]] = set()
+        earlier: set[str] = set()
+        coverage: dict[str, dict[str, Any]] = {}
+        n = 0
+        for persona, purpose, question in QUESTIONS:
+            cov = coverage.setdefault(purpose, {"requirement": REQUIREMENT_OF.get(purpose), "asked": 0,
+                                                "disclosed": False, "answer": None, "persona": None})
+            for p, q in [(persona, question), *ALTERNATES.get(purpose, [])]:
+                if n >= MAX_QUESTIONS or (p, q) in asked:
+                    continue
+                asked.add((p, q))
+                n += 1
+                reply = await self._ask(factory, order_id, req, conv, n, p, purpose, q)
+                cov["asked"] += 1
+                follow = _needs_followup(purpose, reply, earlier) if reply else True
+                earlier.add(reply.strip())
+                if not follow:
+                    cov.update(disclosed=True, answer=reply, persona=p)
+                    break
+        (conv.parent / "coverage.json").write_text(json.dumps(
+            {"order_id": order_id, "sim_run_id": req.get("run_id"), "questions": n,
+             "disclosed": sum(c["disclosed"] for c in coverage.values()), "topics": coverage}, indent=2))
+
+    async def _ask(self, factory: Any, order_id: str, req: dict[str, Any], conv: Path, n: int,
+                   persona: str, purpose: str, question: str) -> str:
+        reply = ""
+        try:
+            r = await factory.call("ask_person", {"persona_id": persona, "question": question},
+                                   deadline_s=ASK_DEADLINE_S, once=True)
+            if r.outcome is Outcome.OK:
+                reply = _reply_text(r)
+                answer = reply
+            else:
+                answer = f"(no answer: {r.text[:200]})"
+        except Exception as e:  # noqa: BLE001
+            answer = f"(ask_person failed: {type(e).__name__})"
+        rec = {"qid": f"{order_id}-q{n}", "order_id": order_id, "sim_run_id": req.get("run_id"),
+               "persona_id": persona, "purpose": purpose, "requirement": REQUIREMENT_OF.get(purpose),
+               "question": question, "answer": answer, "disclosed": disclosed(purpose, reply),
+               "asked_at": utcnow()}
+        self.ledger.append("conversations", rec)
+        with conv.open("a") as f:
+            f.write(json.dumps(rec) + "\n")
+        return reply
 
     async def change(self, order_id: str, req: dict[str, Any]) -> None:
         pid = req["product_id"]
@@ -241,8 +340,20 @@ class HaldenPipeline:
         if res.outcome is not Outcome.OK:
             log.error("report_change_live failed", extra={"order_id": order_id, "detail": res.text[:300]})
         await app.release_held(order_id)
+        await self._resume_payments(app, order_id)
         release = self._release(pid, "2", commit, dirty, "Halden refund desk v2 (holiday policy)")
         self.orders.set_state(order_id, "live", stage="live", note="v2 live; held tickets processed", release=release)
+
+    async def _resume_payments(self, app: RefundDeskApp, order_id: str) -> None:
+        """Startup recovery: a version going live finishes every approved, unpaid payment in its product
+        database (same frozen amounts and keys; one worker at a time by lease). Never blocks the go-live."""
+        try:
+            done = await app.resume_pending_payments()
+        except Exception:  # noqa: BLE001 - recovery must not take the release down; it is retried later
+            log.exception("resuming approved payments failed", extra={"order_id": order_id})
+            return
+        if done:
+            log.info("resumed approved payments", extra={"order_id": order_id, "count": len(done)})
 
     async def _abandon(self, old: RefundDeskApp, order_id: str, why: str) -> None:
         """Approved fallback: the change cannot go live, so held tickets go to a person, no money moved."""
@@ -256,6 +367,30 @@ class HaldenPipeline:
         self.orders.set_state(order_id, "failed", note=why[:900])
 
 
+def stranded_payments(settings: Settings) -> list[dict[str, Any]]:
+    """Approved, unpaid, not-escalated payments in every product database, read-only.
+
+    World tokens live only in memory (never persisted), so after a full process restart no app can pay
+    these: they need a person. The front door logs them at startup and preflight fails on them."""
+    import sqlite3
+
+    out: list[dict[str, Any]] = []
+    for db in sorted((settings.home / "products").glob("*/state.db")):
+        conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+        try:
+            has_pay = conn.execute("SELECT 1 FROM sqlite_master WHERE name='approval_payments'").fetchone()
+            q = ("SELECT a.approval_key, a.business_id, a.amount FROM approvals a "
+                 + ("LEFT JOIN approval_payments p ON p.approval_key=a.approval_key "
+                    "WHERE a.state='approved' AND p.escalated_at IS NULL" if has_pay else "WHERE a.state='approved'"))
+            out += [{"product_id": db.parent.name, "approval_key": k, "business_id": b, "amount": str(a)}
+                    for k, b, a in conn.execute(q)]
+        except sqlite3.Error as e:
+            out.append({"product_id": db.parent.name, "error": str(e)})
+        finally:
+            conn.close()
+    return out
+
+
 def create_halden_front_door(settings: Settings, *, client_factory: ClientFactory | None = None) -> Any:
     """The front door wired for the Halden run: release runtime as dispatcher, Halden pipeline as runner."""
     from vdh.frontdoor.server import create_front_door
@@ -266,4 +401,7 @@ def create_halden_front_door(settings: Settings, *, client_factory: ClientFactor
     fd = create_front_door(settings, dispatcher=runtime, runner=pipeline)
     pipeline.orders = fd.orders
     fd.runtime, fd.pipeline = runtime, pipeline  # type: ignore[attr-defined]
+    for row in stranded_payments(settings):
+        log.error("approved payment left unpaid by an earlier process: a person must pay or close it",
+                  extra=row)
     return fd

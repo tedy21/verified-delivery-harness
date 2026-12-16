@@ -136,6 +136,12 @@ class OrderService:
             if row is not None:
                 if not _other_run(row["run_id"], order.run_id):
                     return SubmitOrderOut.model_validate_json(row["accepted_json"]), False
+                # A late repeat from an earlier run whose order was already archived: that run's first
+                # answer, never a takeover of the newer run's live order.
+                old = self.conn.execute("SELECT accepted_json FROM orders WHERE order_id=?",
+                                        (f"{order.order_id}@{order.run_id}",)).fetchone()
+                if old is not None:
+                    return SubmitOrderOut.model_validate_json(old["accepted_json"]), False
                 # Real Run 2 (16 Dec): Sim Hours reuses order ids ("halden-order-1") across runs. Idempotency
                 # is per run: keep the earlier run's order under an archived id and start this one fresh.
                 self.conn.execute("UPDATE orders SET order_id=? WHERE order_id=?",
@@ -203,10 +209,14 @@ class OrderService:
                 (state, stage, note, json.dumps(release) if release is not None else None, utcnow(), order_id),
             )
 
-    def status(self, order_id: str) -> OrderStatusOut:
+    def status(self, order_id: str, run_id: str | None = None) -> OrderStatusOut:
+        """With a run_id (relay items carry one), answer only that run's order: when the id was reused by a
+        later run, the earlier run's order is found under its archived id `order_id@run_id`."""
+        q = "SELECT state, stage, note, release_json, run_id FROM orders WHERE order_id=?"
         with self._lock:
-            row = self.conn.execute("SELECT state, stage, note, release_json FROM orders WHERE order_id=?",
-                                    (order_id,)).fetchone()
+            row = self.conn.execute(q, (order_id,)).fetchone()
+            if row is not None and _other_run(row["run_id"], run_id):
+                row = self.conn.execute(q, (f"{order_id}@{run_id}",)).fetchone()
         if row is None:
             raise OrderError(f"unknown order_id {order_id}")
         return OrderStatusOut(state=row["state"], stage=row["stage"], note=row["note"],

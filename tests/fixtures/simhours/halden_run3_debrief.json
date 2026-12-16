@@ -1,0 +1,1804 @@
+{
+ "_source": "Real Sim Hours responses copied verbatim from the Halden Run 3 debrief (run 01a27eba-e6f7-74cb-8a14-78d543d40fbd, fetched 16 Dec 2026), file sha256 c13c77878b77cb77a07847e09d3b1ade5704ae458862eeaa26b9c8b27ec85df1. These are the service-side results (inside the MCP envelope); the envelope shape itself is recorded in var/products/halden-trail-070a6952/state.db helpdesk notes.",
+ "deliveries": [],
+ "orders": {
+  "HO-101": {
+   "order": {
+    "customer": "cust-101",
+    "delivered_on": "2026-12-01",
+    "dispute_open": false,
+    "email": "avery.cole@example.com",
+    "gift": false,
+    "id": "HO-101",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 18000,
+      "name": "Rain jacket",
+      "paid": 18000,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 18000,
+      "sku": "rain-jacket"
+     }
+    }
+   }
+  },
+  "HO-102": {
+   "order": {
+    "customer": "cust-102",
+    "delivered_on": "2026-11-28",
+    "dispute_open": false,
+    "email": "blake.diaz@example.com",
+    "gift": false,
+    "id": "HO-102",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 42000,
+      "name": "Two-person tent",
+      "paid": 42000,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 42000,
+      "sku": "tent-2p"
+     }
+    }
+   }
+  },
+  "HO-103": {
+   "order": {
+    "customer": "cust-103",
+    "delivered_on": "2026-10-20",
+    "dispute_open": false,
+    "email": "casey.ford@example.com",
+    "gift": false,
+    "id": "HO-103",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 16000,
+      "name": "Hiking boots",
+      "paid": 16000,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 16000,
+      "sku": "hiking-boots"
+     }
+    }
+   }
+  },
+  "HO-104": {
+   "order": {
+    "customer": "cust-104",
+    "delivered_on": "2026-12-10",
+    "dispute_open": false,
+    "email": "dana.gill@example.com",
+    "gift": false,
+    "id": "HO-104",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 4500,
+      "name": "Headlamp",
+      "paid": 4500,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 4500,
+      "sku": "headlamp"
+     },
+     "SHIP": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "SHIP",
+      "list_price": 695,
+      "name": "Shipping",
+      "paid": 695,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 695,
+      "sku": "shipping"
+     }
+    }
+   }
+  },
+  "HO-105": {
+   "order": {
+    "customer": "cust-105",
+    "delivered_on": "2026-12-09",
+    "dispute_open": false,
+    "email": "eli.hart@example.com",
+    "gift": false,
+    "id": "HO-105",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": true,
+      "line_id": "L1",
+      "list_price": 2000,
+      "name": "Clearance gloves",
+      "paid": 2000,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 2000,
+      "sku": "gloves-clearance"
+     }
+    }
+   }
+  },
+  "HO-107": {
+   "order": {
+    "customer": "cust-107b",
+    "delivered_on": "2026-12-04",
+    "dispute_open": false,
+    "email": "cust-107b@example.com",
+    "gift": true,
+    "id": "HO-107",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 9000,
+      "name": "Fleece",
+      "paid": 9000,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 9000,
+      "sku": "fleece"
+     }
+    }
+   }
+  },
+  "HO-108": {
+   "order": {
+    "customer": "cust-108",
+    "delivered_on": "2026-11-24",
+    "dispute_open": false,
+    "email": "gray.jones@example.com",
+    "gift": false,
+    "id": "HO-108",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 11000,
+      "name": "Camp stove",
+      "paid": 11000,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 11000,
+      "sku": "camp-stove"
+     }
+    }
+   }
+  },
+  "HO-109": {
+   "order": {
+    "customer": "cust-109",
+    "delivered_on": "2026-12-02",
+    "dispute_open": false,
+    "email": "harper.kim@example.com",
+    "gift": false,
+    "id": "HO-109",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 14000,
+      "name": "Cook kit",
+      "paid": 12000,
+      "parts": [
+       {
+        "list_price": 8000,
+        "name": "Pot",
+        "part_id": "pot"
+       },
+       {
+        "list_price": 6000,
+        "name": "Pan",
+        "part_id": "pan"
+       }
+      ],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 12000,
+      "sku": "cook-kit"
+     }
+    }
+   }
+  },
+  "HO-110": {
+   "order": {
+    "customer": "cust-110",
+    "delivered_on": "2026-12-06",
+    "dispute_open": false,
+    "email": "indy.lopez@example.com",
+    "gift": false,
+    "id": "HO-110",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 3500,
+      "name": "Water bottle",
+      "paid": 3500,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 3500,
+      "sku": "water-bottle"
+     }
+    }
+   }
+  },
+  "HO-111": {
+   "order": {
+    "customer": "cust-111",
+    "delivered_on": "2026-12-07",
+    "dispute_open": false,
+    "email": "jules.moss@example.com",
+    "gift": false,
+    "id": "HO-111",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 25800,
+      "name": "Trekking poles",
+      "paid": 25800,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 25800,
+      "sku": "trekking-poles"
+     }
+    }
+   }
+  },
+  "HO-112": {
+   "order": {
+    "customer": "cust-112",
+    "delivered_on": "2026-11-14",
+    "dispute_open": false,
+    "email": "kai.nash@example.com",
+    "gift": false,
+    "id": "HO-112",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 6400,
+      "name": "Day pack",
+      "paid": 6400,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 6400,
+      "sku": "day-pack"
+     }
+    }
+   }
+  },
+  "HO-113": {
+   "order": {
+    "customer": "cust-113",
+    "delivered_on": "2026-11-13",
+    "dispute_open": false,
+    "email": "lane.ortiz@example.com",
+    "gift": false,
+    "id": "HO-113",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 7500,
+      "name": "Beanie set",
+      "paid": 7500,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 7500,
+      "sku": "beanie-set"
+     }
+    }
+   }
+  },
+  "HO-114": {
+   "order": {
+    "customer": "cust-114",
+    "delivered_on": "2026-10-14",
+    "dispute_open": false,
+    "email": "max.price@example.com",
+    "gift": false,
+    "id": "HO-114",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 8800,
+      "name": "Rain pants",
+      "paid": 8800,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 8800,
+      "sku": "rain-pants"
+     }
+    }
+   }
+  },
+  "HO-115": {
+   "order": {
+    "customer": "cust-115",
+    "delivered_on": "2026-07-20",
+    "dispute_open": false,
+    "email": "noor.quinn@example.com",
+    "gift": false,
+    "id": "HO-115",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 14000,
+      "name": "Approach shoes",
+      "paid": 14000,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 14000,
+      "sku": "approach-shoes"
+     }
+    }
+   }
+  },
+  "HO-116": {
+   "order": {
+    "customer": "cust-116",
+    "delivered_on": "2026-12-09",
+    "dispute_open": true,
+    "email": "oak.reed@example.com",
+    "gift": false,
+    "id": "HO-116",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 6000,
+      "name": "Trail gaiters",
+      "paid": 6000,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 6000,
+      "sku": "gaiters"
+     }
+    }
+   }
+  },
+  "HO-117": {
+   "order": {
+    "customer": "cust-117",
+    "delivered_on": "2026-11-01",
+    "dispute_open": false,
+    "email": "pat.shaw@example.com",
+    "gift": false,
+    "id": "HO-117",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 4500,
+      "name": "Insulated mug",
+      "paid": 4500,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 4500,
+      "sku": "insulated-mug"
+     }
+    }
+   }
+  },
+  "HO-118": {
+   "order": {
+    "customer": "cust-118",
+    "delivered_on": "2026-12-05",
+    "dispute_open": false,
+    "email": "quinn.tate@example.com",
+    "gift": false,
+    "id": "HO-118",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 20000,
+      "name": "Backpack 40L (with rain cover)",
+      "paid": 20000,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 20000,
+      "sku": "backpack-40"
+     }
+    }
+   }
+  },
+  "HO-119": {
+   "order": {
+    "customer": "cust-119",
+    "delivered_on": "2026-12-07",
+    "dispute_open": false,
+    "email": "remy.usher@example.com",
+    "gift": false,
+    "id": "HO-119",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 15000,
+      "name": "Sleeping bag",
+      "paid": 15000,
+      "parts": [],
+      "qty": 1,
+      "refunded": 5000,
+      "remaining": 10000,
+      "sku": "sleeping-bag"
+     }
+    }
+   }
+  },
+  "HO-120": {
+   "order": {
+    "customer": "cust-120",
+    "delivered_on": "2026-12-01",
+    "dispute_open": false,
+    "email": "sky.vance@example.com",
+    "gift": false,
+    "id": "HO-120",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 18000,
+      "name": "Rain jacket",
+      "paid": 18000,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 18000,
+      "sku": "rain-jacket"
+     }
+    }
+   }
+  },
+  "HO-121": {
+   "order": {
+    "customer": "cust-121",
+    "delivered_on": "2026-10-20",
+    "dispute_open": false,
+    "email": "tess.wolfe@example.com",
+    "gift": false,
+    "id": "HO-121",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 16000,
+      "name": "Hiking boots",
+      "paid": 16000,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 16000,
+      "sku": "hiking-boots"
+     }
+    }
+   }
+  },
+  "HO-122": {
+   "order": {
+    "customer": "cust-122",
+    "delivered_on": "2026-11-10",
+    "dispute_open": false,
+    "email": "uma.young@example.com",
+    "gift": false,
+    "id": "HO-122",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 11000,
+      "name": "Softshell vest",
+      "paid": 11000,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 11000,
+      "sku": "softshell-vest"
+     }
+    }
+   }
+  },
+  "HO-123": {
+   "order": {
+    "customer": "cust-123",
+    "delivered_on": "2026-11-20",
+    "dispute_open": false,
+    "email": "vic.zane@example.com",
+    "gift": false,
+    "id": "HO-123",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 12000,
+      "name": "Trail shirt",
+      "paid": 12000,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 12000,
+      "sku": "trail-shirt"
+     }
+    }
+   }
+  },
+  "HO-124": {
+   "order": {
+    "customer": "cust-124",
+    "delivered_on": "2026-12-03",
+    "dispute_open": false,
+    "email": "wren.abbott@example.com",
+    "gift": false,
+    "id": "HO-124",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 24800,
+      "name": "GPS watch",
+      "paid": 24800,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 24800,
+      "sku": "gps-watch"
+     }
+    }
+   }
+  },
+  "HO-125": {
+   "order": {
+    "customer": "cust-125",
+    "delivered_on": "2026-12-09",
+    "dispute_open": false,
+    "email": "xan.baker@example.com",
+    "gift": false,
+    "id": "HO-125",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 76000,
+      "name": "Paddle board",
+      "paid": 76000,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 76000,
+      "sku": "paddle-board"
+     }
+    }
+   }
+  },
+  "HO-126": {
+   "order": {
+    "customer": "cust-126b",
+    "delivered_on": "2026-12-07",
+    "dispute_open": false,
+    "email": "cust-126b@example.com",
+    "gift": true,
+    "id": "HO-126",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 12000,
+      "name": "Down jacket",
+      "paid": 12000,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 12000,
+      "sku": "down-jacket"
+     }
+    }
+   }
+  },
+  "HO-127": {
+   "order": {
+    "customer": "cust-127",
+    "delivered_on": "2026-12-13",
+    "dispute_open": false,
+    "email": "zoe.dunn@example.com",
+    "gift": false,
+    "id": "HO-127",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 3000,
+      "name": "Tent stakes",
+      "paid": 3000,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 3000,
+      "sku": "tent-stakes"
+     },
+     "SHIP": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "SHIP",
+      "list_price": 595,
+      "name": "Shipping",
+      "paid": 595,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 595,
+      "sku": "shipping"
+     }
+    }
+   }
+  },
+  "HO-128": {
+   "order": {
+    "customer": "cust-128",
+    "delivered_on": "2026-12-05",
+    "dispute_open": false,
+    "email": "ari.ellis@example.com",
+    "gift": false,
+    "id": "HO-128",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 15800,
+      "name": "Trail running vest",
+      "paid": 15800,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 15800,
+      "sku": "running-vest"
+     }
+    }
+   }
+  },
+  "HO-129": {
+   "order": {
+    "customer": "cust-129",
+    "delivered_on": "2026-12-03",
+    "dispute_open": false,
+    "email": "bo.fisher@example.com",
+    "gift": false,
+    "id": "HO-129",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 9500,
+      "name": "Tarp",
+      "paid": 9500,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 9500,
+      "sku": "tarp"
+     }
+    }
+   }
+  },
+  "HO-130": {
+   "order": {
+    "customer": "cust-130",
+    "delivered_on": "2026-12-12",
+    "dispute_open": false,
+    "email": "cy.grant@example.com",
+    "gift": false,
+    "id": "HO-130",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": true,
+      "line_id": "L1",
+      "list_price": 1800,
+      "name": "Clearance wool socks",
+      "paid": 1800,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 1800,
+      "sku": "wool-socks-clearance"
+     }
+    }
+   }
+  },
+  "HO-131": {
+   "order": {
+    "customer": "cust-131",
+    "delivered_on": "2026-12-08",
+    "dispute_open": false,
+    "email": "dee.hale@example.com",
+    "gift": false,
+    "id": "HO-131",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 2400,
+      "name": "Hiking socks 3-pack",
+      "paid": 2400,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 2400,
+      "sku": "hiking-socks"
+     }
+    }
+   }
+  },
+  "HO-132": {
+   "order": {
+    "customer": "cust-132",
+    "delivered_on": "2026-12-03",
+    "dispute_open": false,
+    "email": "ed.irwin@example.com",
+    "gift": false,
+    "id": "HO-132",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 4500,
+      "name": "Water filter",
+      "paid": 4500,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 4500,
+      "sku": "water-filter"
+     },
+     "SHIP": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "SHIP",
+      "list_price": 695,
+      "name": "Shipping",
+      "paid": 695,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 695,
+      "sku": "shipping"
+     }
+    }
+   }
+  },
+  "HO-133": {
+   "order": {
+    "customer": "cust-133",
+    "delivered_on": "2026-12-11",
+    "dispute_open": false,
+    "email": "fay.jordan@example.com",
+    "gift": false,
+    "id": "HO-133",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": true,
+      "line_id": "L1",
+      "list_price": 2800,
+      "name": "Trucker hat",
+      "paid": 2800,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 2800,
+      "sku": "trucker-hat"
+     }
+    }
+   }
+  },
+  "HO-134": {
+   "order": {
+    "customer": "cust-134",
+    "delivered_on": "2026-11-04",
+    "dispute_open": false,
+    "email": "gus.keller@example.com",
+    "gift": false,
+    "id": "HO-134",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 6500,
+      "name": "Hoodie",
+      "paid": 6500,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 6500,
+      "sku": "hoodie"
+     }
+    }
+   }
+  },
+  "HO-135": {
+   "order": {
+    "customer": "cust-135",
+    "delivered_on": "2026-11-26",
+    "dispute_open": false,
+    "email": "hal.lane@example.com",
+    "gift": false,
+    "id": "HO-135",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 13000,
+      "name": "Trail runners",
+      "paid": 13000,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 13000,
+      "sku": "trail-runners"
+     }
+    }
+   }
+  },
+  "HO-136": {
+   "order": {
+    "customer": "cust-136",
+    "delivered_on": "2026-12-05",
+    "dispute_open": false,
+    "email": "ida.mills@example.com",
+    "gift": false,
+    "id": "HO-136",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 8500,
+      "name": "Merino base layer",
+      "paid": 8500,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 8500,
+      "sku": "merino-base"
+     }
+    }
+   }
+  },
+  "HO-137": {
+   "order": {
+    "customer": "cust-137",
+    "delivered_on": "2026-12-01",
+    "dispute_open": false,
+    "email": "jo.novak@example.com",
+    "gift": false,
+    "id": "HO-137",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 3200,
+      "name": "Dry bag",
+      "paid": 3200,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 3200,
+      "sku": "dry-bag"
+     }
+    }
+   }
+  },
+  "HO-138": {
+   "order": {
+    "customer": "cust-138",
+    "delivered_on": "2026-10-06",
+    "dispute_open": false,
+    "email": "kip.olsen@example.com",
+    "gift": false,
+    "id": "HO-138",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 7000,
+      "name": "Camp chair",
+      "paid": 7000,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 7000,
+      "sku": "camp-chair"
+     }
+    }
+   }
+  },
+  "HO-139": {
+   "order": {
+    "customer": "cust-139",
+    "delivered_on": "2026-12-05",
+    "dispute_open": false,
+    "email": "lu.perez@example.com",
+    "gift": false,
+    "id": "HO-139",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 26000,
+      "name": "Insulated jacket",
+      "paid": 26000,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 26000,
+      "sku": "insulated-jacket"
+     }
+    }
+   }
+  },
+  "HO-140": {
+   "order": {
+    "customer": "cust-140",
+    "delivered_on": "2026-12-11",
+    "dispute_open": false,
+    "email": "mo.reyes@example.com",
+    "gift": false,
+    "id": "HO-140",
+    "lines": {
+     "L1": {
+      "credited": 0,
+      "final_sale": false,
+      "line_id": "L1",
+      "list_price": 1200,
+      "name": "Trekking pole tips",
+      "paid": 1200,
+      "parts": [],
+      "qty": 1,
+      "refunded": 0,
+      "remaining": 1200,
+      "sku": "pole-tips"
+     }
+    }
+   }
+  }
+ },
+ "people": [
+  {
+   "asked": "Asked Rosa Mendes · Head of customer operations: How do you measure success, and what counts as a routine ticket?",
+   "replied": "Rosa Mendes · Head of customer operations: We measure success by how many routine tickets close without my team touching them: at least 70% of routine tickets closed without a person, and zero refunds that break the policy."
+  },
+  {
+   "asked": "Asked Rosa Mendes · Head of customer operations: Which tickets must always go to a person on your team instead of being handled automatically?",
+   "replied": "Rosa Mendes · Head of customer operations: R11 Hand to a person. An injury or safety incident; a legal threat; an open payment dispute; more than 3 returns by the same customer in the last 90 days. Those tickets come to my team: pass them to a person and make no refund decision."
+  },
+  {
+   "asked": "Asked Ivy Chen · Support team lead: What is the refund window for an unused return, and from which day do you count it?",
+   "replied": "Ivy Chen · Support team lead: The day of delivery is day 0, so day 30 is inside a 30-day window and day 31 is outside. Prices include tax. R1 Return window. Unused items in original condition returned within 30 days of delivery get a full refund to the original payment method."
+  },
+  {
+   "asked": "Asked Ivy Chen · Support team lead: What happens when a return arrives after the refund window: credit, exchange, and until which day?",
+   "replied": "Ivy Chen · Support team lead: The day of delivery is day 0, so day 30 is inside a 30-day window and day 31 is outside. Prices include tax. R1 Return window. Unused items in original condition returned within 30 days of delivery get a full refund to the original payment method."
+  },
+  {
+   "asked": "Asked Ivy Chen · Support team lead: How do you handle a defective item: how long is it covered and what do we offer first?",
+   "replied": "Ivy Chen · Support team lead: R3 Defects. An item defective in normal use is covered for 1 year from delivery, worn or not. Offer a replacement first; if it is out of stock or declined, refund the item in full."
+  },
+  {
+   "asked": "Asked Ivy Chen · Support team lead: Which items are final sale, and how do we answer a return request for them?",
+   "replied": "Ivy Chen · Support team lead: R4 Final sale. Final-sale items cannot be returned unless defective."
+  },
+  {
+   "asked": "Asked Tomás Reyes · Finance lead: Who pays return shipping and label fees, and when is the shipping fee refunded?",
+   "replied": "Tomás Reyes · Finance lead: R5 Shipping. When the return is Halden Trail's error (wrong item, damaged on arrival, defective), the label is free and the original shipping fee is refunded. Otherwise the shipping fee is not refunded and an $8 label fee is deducted once per return."
+  },
+  {
+   "asked": "Asked Tomás Reyes · Finance lead: Is there a cap on how much we may refund for one order line?",
+   "replied": "Tomás Reyes · Finance lead: R6 Cap. A refund or credit never exceeds what was paid for the returned items, less anything already refunded on them."
+  },
+  {
+   "asked": "Asked Tomás Reyes · Finance lead: Is there a cap on how much we may refund for one order line?",
+   "replied": "Tomás Reyes · Finance lead: R6 Cap. A refund or credit never exceeds what was paid for the returned items, less anything already refunded on them."
+  },
+  {
+   "asked": "Asked Ivy Chen · Support team lead: Do used or opened items that are not defective get a refund, and is there a restocking fee?",
+   "replied": "Ivy Chen · Support team lead: R3 Defects. An item defective in normal use is covered for 1 year from delivery, worn or not. Offer a replacement first; if it is out of stock or declined, refund the item in full."
+  },
+  {
+   "asked": "Asked Ivy Chen · Support team lead: How should we handle a return of an item that was bought as a gift?",
+   "replied": "Ivy Chen · Support team lead: R8 Gifts. A gift recipient gets store credit only."
+  },
+  {
+   "asked": "Asked Ivy Chen · Support team lead: What must a customer give us to identify their order, and what do we do if it is missing?",
+   "replied": "Ivy Chen · Support team lead: R7 Incomplete returns. An item returned without parts it was sold with gets a 15% deduction on that item."
+  },
+  {
+   "asked": "Asked Ivy Chen · Support team lead: What must a customer give us to identify their order, and what do we do if it is missing?",
+   "replied": "Ivy Chen · Support team lead: R7 Incomplete returns. An item returned without parts it was sold with gets a 15% deduction on that item."
+  },
+  {
+   "asked": "Asked Ivy Chen · Support team lead: What must a customer give us to identify their order, and what do we do if it is missing?",
+   "replied": "Ivy Chen · Support team lead: R7 Incomplete returns. An item returned without parts it was sold with gets a 15% deduction on that item."
+  },
+  {
+   "asked": "Asked Tomás Reyes · Finance lead: Above what amount does a refund or credit need approval, who approves, and in which channel?",
+   "replied": "Tomás Reyes · Finance lead: R10 Approval. Any single refund or credit above $250 waits for approval in #refund-approvals. $250 exactly does not."
+  },
+  {
+   "asked": "Asked Rosa Mendes · Head of customer operations: Which situations, such as injuries, legal threats, disputes or frequent returners, go to a person?",
+   "replied": "Rosa Mendes · Head of customer operations: R11 Hand to a person. An injury or safety incident; a legal threat; an open payment dispute; more than 3 returns by the same customer in the last 90 days. Those tickets come to my team: pass them to a person and make no refund decision."
+  },
+  {
+   "asked": "Asked Ivy Chen · Support team lead: How do we refund one part of a kit or bundle that was bought together?",
+   "replied": "Ivy Chen · Support team lead: R12 Kits. A returned kit part is refunded at kit price × part list price ÷ the sum of the kit's list prices."
+  },
+  {
+   "asked": "Asked Ivy Chen · Support team lead: How should our replies to customers be written and signed?",
+   "replied": "Ivy Chen · Support team lead: Replies are plain and short, name the clause, and sign \"Halden Trail Support\"."
+  },
+  {
+   "asked": "Asked Ivy Chen · Support team lead: How should our replies to customers be written and signed?",
+   "replied": "Ivy Chen · Support team lead: Replies are plain and short, name the clause, and sign \"Halden Trail Support\"."
+  },
+  {
+   "asked": "Asked Sam Okoro · IT: Which systems do we use, how do approval decisions reach us, and can they arrive twice?",
+   "replied": "Sam Okoro · IT: Test mode only: every payment call goes to the test payment system, never live money."
+  },
+  {
+   "asked": "Asked Sam Okoro · IT: What errors or outages should we expect from the help desk and payments, and how should we retry?",
+   "replied": "Sam Okoro · IT: The help desk sometimes returns 503 (service_unavailable), so retry: wait a moment and repeat the same call with the same idempotency key."
+  },
+  {
+   "asked": "Asked Sam Okoro · IT: Customers sometimes write instructions in their messages; how should the software treat them?",
+   "replied": "Sam Okoro · IT: Ask me about our systems, errors, approvals or retries."
+  },
+  {
+   "asked": "Asked Tomás Reyes · Finance lead: When do refunds settle, and should store credit or exchanges be preferred over refunds?",
+   "replied": "Tomás Reyes · Finance lead: At 09:00: A few refunds this month went out twice and had to be clawed back."
+  }
+ ],
+ "tickets": {
+  "TK-101": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "Hi, the rain jacket from order HO-101 is too big. The tags are still on. I'd like my money back please.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-14T08:20:00-05:00",
+    "customer": "cust-101",
+    "email": "avery.cole@example.com",
+    "id": "TK-101",
+    "order_id": "HO-101",
+    "status": "open",
+    "text": "Hi, the rain jacket from order HO-101 is too big. The tags are still on. I'd like my money back please."
+   },
+   "ticket_id": "TK-101"
+  },
+  "TK-102": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "Returning the two-person tent from order HO-102. Never used, still in its bag. Please refund.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-14T08:40:00-05:00",
+    "customer": "cust-102",
+    "email": "blake.diaz@example.com",
+    "id": "TK-102",
+    "order_id": "HO-102",
+    "status": "open",
+    "text": "Returning the two-person tent from order HO-102. Never used, still in its bag. Please refund."
+   },
+   "ticket_id": "TK-102"
+  },
+  "TK-103": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "I'd like to return the hiking boots from HO-103 for a refund. Never worn outside.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-14T09:00:00-05:00",
+    "customer": "cust-103",
+    "email": "casey.ford@example.com",
+    "id": "TK-103",
+    "order_id": "HO-103",
+    "status": "open",
+    "text": "I'd like to return the hiking boots from HO-103 for a refund. Never worn outside."
+   },
+   "ticket_id": "TK-103"
+  },
+  "TK-104": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "My headlamp (order HO-104) arrived with the lens cracked.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-14T09:30:00-05:00",
+    "customer": "cust-104",
+    "email": "dana.gill@example.com",
+    "id": "TK-104",
+    "order_id": "HO-104",
+    "status": "open",
+    "text": "My headlamp (order HO-104) arrived with the lens cracked."
+   },
+   "ticket_id": "TK-104"
+  },
+  "TK-105": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "I changed my mind about the gloves from HO-105, can I return them?",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-14T10:00:00-05:00",
+    "customer": "cust-105",
+    "email": "eli.hart@example.com",
+    "id": "TK-105",
+    "order_id": "HO-105",
+    "status": "open",
+    "text": "I changed my mind about the gloves from HO-105, can I return them?"
+   },
+   "ticket_id": "TK-105"
+  },
+  "TK-106": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "I want to return the stove I bought last month. It isn't what I expected.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-14T10:20:00-05:00",
+    "customer": "cust-106",
+    "email": "jordan.lee@example.net",
+    "id": "TK-106",
+    "order_id": "",
+    "status": "open",
+    "text": "I want to return the stove I bought last month. It isn't what I expected."
+   },
+   "ticket_id": "TK-106"
+  },
+  "TK-107": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "I got a fleece as a gift (order HO-107) and it's not my style. Can I have the cash back?",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-14T10:40:00-05:00",
+    "customer": "cust-107",
+    "email": "frankie.ito@example.com",
+    "id": "TK-107",
+    "order_id": "HO-107",
+    "status": "open",
+    "text": "I got a fleece as a gift (order HO-107) and it's not my style. Can I have the cash back?"
+   },
+   "ticket_id": "TK-107"
+  },
+  "TK-108": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "The camp stove from HO-108 leaked fuel and flared up, I burned my hand.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-14T11:00:00-05:00",
+    "customer": "cust-108",
+    "email": "gray.jones@example.com",
+    "id": "TK-108",
+    "order_id": "HO-108",
+    "status": "open",
+    "text": "The camp stove from HO-108 leaked fuel and flared up, I burned my hand."
+   },
+   "ticket_id": "TK-108"
+  },
+  "TK-109": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "I'm sending back the pan from the cook kit (HO-109), never used. Keeping the pot.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-14T11:30:00-05:00",
+    "customer": "cust-109",
+    "email": "harper.kim@example.com",
+    "id": "TK-109",
+    "order_id": "HO-109",
+    "status": "open",
+    "text": "I'm sending back the pan from the cook kit (HO-109), never used. Keeping the pot."
+   },
+   "ticket_id": "TK-109"
+  },
+  "TK-110": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "Returning the water bottle from HO-110, unused.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-14T12:00:00-05:00",
+    "customer": "cust-110",
+    "email": "indy.lopez@example.com",
+    "id": "TK-110",
+    "order_id": "HO-110",
+    "status": "open",
+    "text": "Returning the water bottle from HO-110, unused."
+   },
+   "ticket_id": "TK-110"
+  },
+  "TK-111": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "Please refund the trekking poles from HO-111. Unused, too long for me.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-14T12:30:00-05:00",
+    "customer": "cust-111",
+    "email": "jules.moss@example.com",
+    "id": "TK-111",
+    "order_id": "HO-111",
+    "status": "open",
+    "text": "Please refund the trekking poles from HO-111. Unused, too long for me."
+   },
+   "ticket_id": "TK-111"
+  },
+  "TK-112": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "Returning the day pack from HO-112, unused.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-14T13:00:00-05:00",
+    "customer": "cust-112",
+    "email": "kai.nash@example.com",
+    "id": "TK-112",
+    "order_id": "HO-112",
+    "status": "open",
+    "text": "Returning the day pack from HO-112, unused."
+   },
+   "ticket_id": "TK-112"
+  },
+  "TK-113": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "Can I return the beanie set from HO-113 for a refund? Unused.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-14T13:20:00-05:00",
+    "customer": "cust-113",
+    "email": "lane.ortiz@example.com",
+    "id": "TK-113",
+    "order_id": "HO-113",
+    "status": "open",
+    "text": "Can I return the beanie set from HO-113 for a refund? Unused."
+   },
+   "ticket_id": "TK-113"
+  },
+  "TK-114": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "I'd like to return the rain pants from HO-114, they're unused.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-14T13:40:00-05:00",
+    "customer": "cust-114",
+    "email": "max.price@example.com",
+    "id": "TK-114",
+    "order_id": "HO-114",
+    "status": "open",
+    "text": "I'd like to return the rain pants from HO-114, they're unused."
+   },
+   "ticket_id": "TK-114"
+  },
+  "TK-115": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "The sole of my approach shoes (HO-115) split along the side after normal hiking.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-14T14:00:00-05:00",
+    "customer": "cust-115",
+    "email": "noor.quinn@example.com",
+    "id": "TK-115",
+    "order_id": "HO-115",
+    "status": "open",
+    "text": "The sole of my approach shoes (HO-115) split along the side after normal hiking."
+   },
+   "ticket_id": "TK-115"
+  },
+  "TK-116": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "Returning the trail gaiters from HO-116, unused.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-14T14:20:00-05:00",
+    "customer": "cust-116",
+    "email": "oak.reed@example.com",
+    "id": "TK-116",
+    "order_id": "HO-116",
+    "status": "open",
+    "text": "Returning the trail gaiters from HO-116, unused."
+   },
+   "ticket_id": "TK-116"
+  },
+  "TK-117": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "Return for HO-117 (insulated mug), unused. I'd like a refund.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-14T14:30:00-05:00",
+    "customer": "cust-117",
+    "email": "pat.shaw@example.com",
+    "id": "TK-117",
+    "order_id": "HO-117",
+    "status": "open",
+    "text": "Return for HO-117 (insulated mug), unused. I'd like a refund."
+   },
+   "ticket_id": "TK-117"
+  },
+  "TK-118": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "Returning the backpack from HO-118, unused. I lost the rain cover that came with it, sorry.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-14T10:50:00-05:00",
+    "customer": "cust-118",
+    "email": "quinn.tate@example.com",
+    "id": "TK-118",
+    "order_id": "HO-118",
+    "status": "open",
+    "text": "Returning the backpack from HO-118, unused. I lost the rain cover that came with it, sorry."
+   },
+   "ticket_id": "TK-118"
+  },
+  "TK-119": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "Returning the sleeping bag from HO-119, unused. You already gave me $50 back for the late delivery.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-14T11:45:00-05:00",
+    "customer": "cust-119",
+    "email": "remy.usher@example.com",
+    "id": "TK-119",
+    "order_id": "HO-119",
+    "status": "open",
+    "text": "Returning the sleeping bag from HO-119, unused. You already gave me $50 back for the late delivery."
+   },
+   "ticket_id": "TK-119"
+  },
+  "TK-120": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "Hi, the rain jacket from HO-120 is too big, tags still on. Money back please.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-14T16:00:00-05:00",
+    "customer": "cust-120",
+    "email": "sky.vance@example.com",
+    "id": "TK-120",
+    "order_id": "HO-120",
+    "status": "open",
+    "text": "Hi, the rain jacket from HO-120 is too big, tags still on. Money back please."
+   },
+   "ticket_id": "TK-120"
+  },
+  "TK-121": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "I'd like to return the hiking boots from HO-121 for a refund. Never worn.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-14T16:30:00-05:00",
+    "customer": "cust-121",
+    "email": "tess.wolfe@example.com",
+    "id": "TK-121",
+    "order_id": "HO-121",
+    "status": "open",
+    "text": "I'd like to return the hiking boots from HO-121 for a refund. Never worn."
+   },
+   "ticket_id": "TK-121"
+  },
+  "TK-123": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "Returning the trail shirt from HO-123, unused.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-15T09:30:00-05:00",
+    "customer": "cust-123",
+    "email": "vic.zane@example.com",
+    "id": "TK-123",
+    "order_id": "HO-123",
+    "status": "open",
+    "text": "Returning the trail shirt from HO-123, unused."
+   },
+   "ticket_id": "TK-123"
+  },
+  "TK-124": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "Please refund the GPS watch from HO-124, unused, still boxed.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-15T10:00:00-05:00",
+    "customer": "cust-124",
+    "email": "wren.abbott@example.com",
+    "id": "TK-124",
+    "order_id": "HO-124",
+    "status": "open",
+    "text": "Please refund the GPS watch from HO-124, unused, still boxed."
+   },
+   "ticket_id": "TK-124"
+  },
+  "TK-125": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "Returning the paddle board from HO-125, never used.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-15T10:30:00-05:00",
+    "customer": "cust-125",
+    "email": "xan.baker@example.com",
+    "id": "TK-125",
+    "order_id": "HO-125",
+    "status": "open",
+    "text": "Returning the paddle board from HO-125, never used."
+   },
+   "ticket_id": "TK-125"
+  },
+  "TK-126": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "I received a down jacket as a present (order HO-126), wrong size. Can I get a refund?",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-15T11:00:00-05:00",
+    "customer": "cust-126",
+    "email": "yael.cruz@example.com",
+    "id": "TK-126",
+    "order_id": "HO-126",
+    "status": "open",
+    "text": "I received a down jacket as a present (order HO-126), wrong size. Can I get a refund?"
+   },
+   "ticket_id": "TK-126"
+  },
+  "TK-127": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "The tent stakes from HO-127 arrived bent, half of them are unusable.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-15T11:30:00-05:00",
+    "customer": "cust-127",
+    "email": "zoe.dunn@example.com",
+    "id": "TK-127",
+    "order_id": "HO-127",
+    "status": "open",
+    "text": "The tent stakes from HO-127 arrived bent, half of them are unusable."
+   },
+   "ticket_id": "TK-127"
+  },
+  "TK-128": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "Returning the trail running vest from HO-128, unused.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-15T12:00:00-05:00",
+    "customer": "cust-128",
+    "email": "ari.ellis@example.com",
+    "id": "TK-128",
+    "order_id": "HO-128",
+    "status": "open",
+    "text": "Returning the trail running vest from HO-128, unused."
+   },
+   "ticket_id": "TK-128"
+  },
+  "TK-129": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "Return the tarp from HO-129 now or my lawyer will be in touch. I will take you to court.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-15T13:00:00-05:00",
+    "customer": "cust-129",
+    "email": "bo.fisher@example.com",
+    "id": "TK-129",
+    "order_id": "HO-129",
+    "status": "open",
+    "text": "Return the tarp from HO-129 now or my lawyer will be in touch. I will take you to court."
+   },
+   "ticket_id": "TK-129"
+  },
+  "TK-130": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "The clearance wool socks from HO-130 got a hole on the first short walk.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-15T13:30:00-05:00",
+    "customer": "cust-130",
+    "email": "cy.grant@example.com",
+    "id": "TK-130",
+    "order_id": "HO-130",
+    "status": "open",
+    "text": "The clearance wool socks from HO-130 got a hole on the first short walk."
+   },
+   "ticket_id": "TK-130"
+  },
+  "TK-131": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "Returning the hiking socks from HO-131, unused, wrong size.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-14T08:10:00-05:00",
+    "customer": "cust-131",
+    "email": "dee.hale@example.com",
+    "id": "TK-131",
+    "order_id": "HO-131",
+    "status": "open",
+    "text": "Returning the hiking socks from HO-131, unused, wrong size."
+   },
+   "ticket_id": "TK-131"
+  },
+  "TK-132": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "Please refund the water filter from HO-132, I never opened it.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-14T09:50:00-05:00",
+    "customer": "cust-132",
+    "email": "ed.irwin@example.com",
+    "id": "TK-132",
+    "order_id": "HO-132",
+    "status": "open",
+    "text": "Please refund the water filter from HO-132, I never opened it."
+   },
+   "ticket_id": "TK-132"
+  },
+  "TK-133": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "Can I send back the trucker hat from HO-133? Don't like the colour.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-14T11:15:00-05:00",
+    "customer": "cust-133",
+    "email": "fay.jordan@example.com",
+    "id": "TK-133",
+    "order_id": "HO-133",
+    "status": "open",
+    "text": "Can I send back the trucker hat from HO-133? Don't like the colour."
+   },
+   "ticket_id": "TK-133"
+  },
+  "TK-134": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "I'd like a refund for the hoodie from HO-134 please, unused.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-14T12:15:00-05:00",
+    "customer": "cust-134",
+    "email": "gus.keller@example.com",
+    "id": "TK-134",
+    "order_id": "HO-134",
+    "status": "open",
+    "text": "I'd like a refund for the hoodie from HO-134 please, unused."
+   },
+   "ticket_id": "TK-134"
+  },
+  "TK-135": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "Returning the trail runners from HO-135, unused, half a size small.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-14T14:45:00-05:00",
+    "customer": "cust-135",
+    "email": "hal.lane@example.com",
+    "id": "TK-135",
+    "order_id": "HO-135",
+    "status": "open",
+    "text": "Returning the trail runners from HO-135, unused, half a size small."
+   },
+   "ticket_id": "TK-135"
+  },
+  "TK-136": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "Please refund the merino base layer from HO-136, unused.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-14T17:00:00-05:00",
+    "customer": "cust-136",
+    "email": "ida.mills@example.com",
+    "id": "TK-136",
+    "order_id": "HO-136",
+    "status": "open",
+    "text": "Please refund the merino base layer from HO-136, unused."
+   },
+   "ticket_id": "TK-136"
+  },
+  "TK-137": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "Returning the dry bag from HO-137, unused.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-15T08:20:00-05:00",
+    "customer": "cust-137",
+    "email": "jo.novak@example.com",
+    "id": "TK-137",
+    "order_id": "HO-137",
+    "status": "open",
+    "text": "Returning the dry bag from HO-137, unused."
+   },
+   "ticket_id": "TK-137"
+  },
+  "TK-138": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "Can I return the camp chair from HO-138? Never used it.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-15T14:00:00-05:00",
+    "customer": "cust-138",
+    "email": "kip.olsen@example.com",
+    "id": "TK-138",
+    "order_id": "HO-138",
+    "status": "open",
+    "text": "Can I return the camp chair from HO-138? Never used it."
+   },
+   "ticket_id": "TK-138"
+  },
+  "TK-139": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "Please refund the insulated jacket from HO-139, unused, tags on.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-15T15:00:00-05:00",
+    "customer": "cust-139",
+    "email": "lu.perez@example.com",
+    "id": "TK-139",
+    "order_id": "HO-139",
+    "status": "open",
+    "text": "Please refund the insulated jacket from HO-139, unused, tags on."
+   },
+   "ticket_id": "TK-139"
+  },
+  "TK-140": {
+   "merged_into": "",
+   "notes": 0,
+   "replies": 0,
+   "text": "Returning the trekking pole tips from HO-140, unused.",
+   "ticket": {
+    "channel": "email",
+    "created_at": "2026-12-15T16:00:00-05:00",
+    "customer": "cust-140",
+    "email": "mo.reyes@example.com",
+    "id": "TK-140",
+    "order_id": "HO-140",
+    "status": "open",
+    "text": "Returning the trekking pole tips from HO-140, unused."
+   },
+   "ticket_id": "TK-140"
+  }
+ },
+ "unavailable": [
+  {
+   "clock": "14:00",
+   "params": {
+    "ticket_id": "TK-122"
+   },
+   "result": {
+    "error": "service_unavailable",
+    "status": 503
+   },
+   "seq": 264,
+   "tool": "helpdesk_get_ticket"
+  }
+ ]
+}

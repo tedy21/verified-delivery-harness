@@ -229,7 +229,12 @@ class RelayHandler:
         if name not in TOOLS:
             raise RelayItemError("unknown_tool", name)
         t0 = time.monotonic()
-        out = await self.mcp._tool_manager.call_tool(name, args, convert_result=False)
+        run_id = _first(item, "run_id")
+        if name == "order_status" and run_id and isinstance(args.get("order_id"), str):
+            # Sim Hours reuses order ids across runs (Run 2/3, 16 Dec): answer for this item's run only.
+            out: Any = self.fd.orders.status(args["order_id"], run_id=str(run_id))
+        else:
+            out = await self.mcp._tool_manager.call_tool(name, args, convert_result=False)
         log.info("relay call answered", extra={"tool": name, "latency_ms": int((time.monotonic() - t0) * 1000)})
         return {"output": _dump(out)}
 

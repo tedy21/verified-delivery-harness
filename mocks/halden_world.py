@@ -34,6 +34,7 @@ class HaldenWorld:
     tickets: dict[str, dict[str, Any]] = field(default_factory=dict)
     orders: dict[str, dict[str, Any]] = field(default_factory=dict)
     returns_by_customer: dict[str, int] = field(default_factory=dict)
+    down_tools: set[str] = field(default_factory=set)  # tools answering 503 (no effect) while listed
     out_of_stock: set[str] = field(default_factory=set)  # line ids
     money: list[dict[str, Any]] = field(default_factory=list)  # every refund/credit applied
     replies: dict[str, list[str]] = field(default_factory=dict)
@@ -64,6 +65,8 @@ class HaldenWorld:
         self.mcp = mcp  # tests call tools directly
 
         async def once(tool: str, key: str, args: dict[str, Any], fn: Any) -> dict[str, Any]:
+            if tool in w.down_tools:  # the inner 503 body recorded in Run 3 (TK-122); nothing applied
+                return {"error": "service_unavailable", "status": 503}
             sig = json.dumps(args, sort_keys=True)
             if w.faults.idempotency and key in w._keys:
                 prev_sig, prev = w._keys[key]
@@ -181,7 +184,13 @@ class HaldenWorld:
         @mcp.tool()
         async def payments_replacement(order_id: str, line_id: str, idempotency_key: str) -> dict[str, Any]:
             return await once("payments_replacement", idempotency_key, {"order_id": order_id, "line_id": line_id},
-                              lambda: {"ok": line_id not in w.out_of_stock, "out_of_stock": line_id in w.out_of_stock})
+                              lambda: _replace(line_id))
+
+        def _replace(line_id: str) -> dict[str, Any]:
+            # Live catalog (Run 3): "refused when it is out of stock (out_of_stock)": a tool error, not a flag.
+            if line_id in w.out_of_stock:
+                raise ValueError("out_of_stock")
+            return {"ok": True, "line_id": line_id}
 
         @mcp.tool()
         async def payments_label(order_id: str, line_id: str, free: bool, idempotency_key: str) -> dict[str, Any]:

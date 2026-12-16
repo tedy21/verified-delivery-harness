@@ -58,7 +58,7 @@ DEFAULT: dict[str, Any] = {
         "kit_parts": ["parts", "kit_parts"], "part_name": ["name", "sku"], "part_list_price": ["list_price"],
     },
     "find_orders_list": ["orders", "order_ids", "ids"],
-    "returns_count": ["count", "returns"],
+    "returns_count": ["count", "returns", "total", "returns_count"],  # shape never seen live (Run 3 never reached it)
     "approval_id_out": ["approval_id", "id"],
     "replacement_out_of_stock": ["out_of_stock"],
     "tools": {  # tool -> {our name: world argument name}; from the practice page

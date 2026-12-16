@@ -169,3 +169,30 @@ def test_three_runs_archive_without_collisions(tmp_path):
     ids = sorted(r[0] for r in s.conn.execute("SELECT order_id FROM orders"))
     oid = base["order_id"]
     assert ids == sorted([oid, f"{oid}@r1", f"{oid}@r2"]) and len(pids) == 3
+
+
+def test_cross_run_isolation_status_and_late_repeats(tmp_path):
+    """Run 1 / Run 2 / Run 3 reuse one order id (real, 16 Dec). Each run sees only its own order; a late
+    repeat from an earlier run gets that run's first answer and never takes over the newer run's order."""
+    s = svc(tmp_path)
+    base = sample_order()
+    oid = base["order_id"]
+    out = {}
+    for run in ("run-1", "run-3"):
+        o = json.loads(json.dumps(base)); o["run_id"] = run
+        out[run] = s.submit(SubmitOrder(**o))
+    s.set_state(oid, "discovering", stage="discovery", note="run-3 live")
+    # status scoped by run (relay items carry run_id)
+    assert s.status(oid, run_id="run-3").note == "run-3 live"
+    assert s.status(oid, run_id="run-1").note.startswith("accepted")  # run 1's archived order
+    with pytest.raises(OrderError):
+        s.status(oid, run_id="run-2")                                 # run 2 has no order: never run 3's
+    assert s.status(oid).note == "run-3 live"                         # no run context: the newest (unchanged)
+    # a late repeat of run 1's submit_order
+    o1 = json.loads(json.dumps(base)); o1["run_id"] = "run-1"
+    assert s.submit(SubmitOrder(**o1)) == out["run-1"]
+    assert s.status(oid, run_id="run-3").note == "run-3 live"          # run 3 untouched
+    ids = {r[0]: r[1] for r in s.conn.execute("SELECT order_id, run_id FROM orders")}
+    assert ids == {oid: "run-3", f"{oid}@run-1": "run-1"}             # archive kept for audit
+    o3 = json.loads(json.dumps(base)); o3["run_id"] = "run-3"
+    assert s.submit(SubmitOrder(**o3)) == out["run-3"]                 # same run: idempotent

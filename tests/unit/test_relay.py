@@ -268,3 +268,22 @@ def test_summary_capped_at_2000_chars():
     from vdh.traffic.deliver import DeliverService
     out = DeliverService._out("r1", {"status": "handled", "summary": "x" * 5000})
     assert len(out.summary) == 2000
+
+
+def test_order_status_over_relay_answers_for_the_items_run(h):
+    """Real relay items carry run_id (Check contract, 16 Dec). Order ids are reused across runs."""
+    handler, fd, _ = h
+    o = sample_order()
+    for i, run_id in enumerate(("run-1", "run-3")):
+        o2 = {**o, "run_id": run_id}
+        assert run(handler.handle({"message_id": f"s{i}", "kind": "call", "run_id": run_id, "tool": "submit_order",
+                                   "arguments": o2}))["output"]["accepted"]
+    fd.orders.set_state(o["order_id"], "discovering", stage="discovery", note="run-3 order")
+
+    def status(mid, run_id):
+        return run(handler.handle({"message_id": mid, "kind": "call", "run_id": run_id, "tool": "order_status",
+                                   "arguments": {"order_id": o["order_id"]}}))
+
+    assert status("q3", "run-3")["output"]["note"] == "run-3 order"
+    assert status("q1", "run-1")["output"]["note"] != "run-3 order"     # run 1's archived order
+    assert status("q2", "run-2")["error"]["code"] == "tool_error"        # run 2 has none: never run 3's

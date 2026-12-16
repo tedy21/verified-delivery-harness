@@ -21,6 +21,7 @@ import json
 import logging
 import sqlite3
 import threading
+import uuid
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from decimal import Decimal
@@ -120,6 +121,32 @@ def unwrap_order(raw: dict[str, Any], line_paths: list[Any]) -> dict[str, Any]:
         if isinstance(inner, dict) and F.pick_opt(inner, line_paths) is not None:
             return {**raw, **inner}
     return raw
+
+
+def returns_count(data: Any, fmap: dict[str, Any]) -> int:
+    """The customer's return count from helpdesk_customer_returns, or -1 when it cannot be read.
+    The real answer has never been observed (catalog: "How many returns a customer ... made in the last
+    `days` days, and which"), so: a non-negative integer, a string of digits, or a list (its length) under the
+    mapped keys, or the bare answer itself. Booleans, floats, negatives, other strings, and a dict whose count
+    and list disagree are unreadable."""
+    def one(v: Any) -> int | None:
+        if isinstance(v, bool):
+            return None
+        if isinstance(v, int):
+            return v if v >= 0 else None
+        if isinstance(v, str) and v.strip().isdigit():
+            return int(v.strip())
+        if isinstance(v, list):
+            return len(v)
+        return None
+    if not isinstance(data, dict):
+        n = one(data)
+        return -1 if n is None else n
+    found = [v for k in fmap["returns_count"] if isinstance(k, str) and (v := data.get(k)) is not None]
+    counts = {one(v) for v in found}
+    if not found or None in counts or len(counts) != 1:
+        return -1
+    return counts.pop()  # type: ignore[return-value]
 
 
 def _matches(value: Any, accepted: list[Any]) -> bool:
@@ -337,12 +364,18 @@ class RefundDeskApp:
         # R9: a matching email counts as identification only if it matches the order.
         reading = read(text, order)
         recent = 0
-        customer = self._customers.get(order.order_id) if order is not None else None
-        if customer:
-            r = await self.world.call("helpdesk_customer_returns", F.args(
-                self.fmap, "helpdesk_customer_returns", customer=customer, days=policy.recent_days))
-            cnt = F.pick_opt(r.data, self.fmap["returns_count"], r.data) if r.outcome is Outcome.OK else None
-            recent = len(cnt) if isinstance(cnt, list) else int(cnt) if isinstance(cnt, int) else -1
+        if order is not None:
+            # R11: more than 3 returns in 90 days goes to a person. History we cannot read (no customer id,
+            # a failed call, an unreadable answer) is never taken as "none": the ticket goes to a person.
+            customer = self._customers.get(order.order_id)
+            recent = -1
+            if customer:
+                try:
+                    r = await self.world.call("helpdesk_customer_returns", F.args(
+                        self.fmap, "helpdesk_customer_returns", customer=customer, days=policy.recent_days))
+                    recent = returns_count(r.data, self.fmap) if r.outcome is Outcome.OK else -1
+                except WorldError as e:
+                    log.warning("customer returns unavailable", extra={"ticket_id": tid, "error": str(e)})
             if recent < 0:
                 await self._to_person(tid, "could not count the customer's recent returns (R11)")
                 self._finish_ticket(tid, "with_person", {"summary": "returns count unreadable"}, policy.name)
@@ -366,12 +399,28 @@ class RefundDeskApp:
             return {"status": "handled", "summary": summary["summary"]}
         if d.kind == "replacement":
             assert order is not None
-            out_of_stock = False
+            out_of_stock: list[str] = []
             for line_id in d.lines:
-                r = await self.journal.execute(self.world, "payments_replacement",
-                                               F.args(self.fmap, "payments_replacement", order_id=order.order_id, line_id=line_id),
-                                               business_id=f"ticket:{tid}", action=f"replacement:{line_id}")
-                out_of_stock |= bool(F.pick_opt(r.response, self.fmap["replacement_out_of_stock"], False))
+                try:
+                    r = await self.journal.execute(self.world, "payments_replacement",
+                                                   F.args(self.fmap, "payments_replacement", order_id=order.order_id, line_id=line_id),
+                                                   business_id=f"ticket:{tid}", action=f"replacement:{line_id}")
+                except ActionFailed as e:
+                    # Live catalog (Run 3 tools/list): "refused when it is out of stock (out_of_stock)". Only that
+                    # refusal means "refund instead" (R3); any other refusal still goes to a person.
+                    if "out_of_stock" not in e.detail:
+                        raise
+                    out_of_stock.append(line_id)
+                    continue
+                if F.pick_opt(r.response, self.fmap["replacement_out_of_stock"], False) is True:
+                    out_of_stock.append(line_id)
+            if out_of_stock and len(out_of_stock) < len(d.lines):
+                # Some lines were replaced, some are out of stock. Refunding "the item" here could pay for a
+                # line that is already being replaced, so a person settles the rest; nothing is refunded.
+                await self._to_person(tid, f"replacement sent for {sorted(set(d.lines) - set(out_of_stock))}; "
+                                           f"out of stock for {out_of_stock}; no refund made (R3)")
+                self._finish_ticket(tid, "with_person", {**summary, "summary": "partly out of stock"}, ruleset)
+                return {"status": "handled", "summary": "partly out of stock; handed to a person"}
             if out_of_stock:
                 # R3: out of stock -> refund the item in full (with shipping, R5). Same ticket, same keys.
                 facts = TicketFacts("defective", tuple(Returned(x) for x in d.lines), replacement_out_of_stock=True)
@@ -485,9 +534,16 @@ class RefundDeskApp:
         appr = self.journal.approval_by_world_id(str(wid))
         if appr is None:
             return {"status": "rejected", "summary": f"unknown approval {wid}"}
-        if not self.journal.first_sight(str(event_id), "approval.decided"):
-            return {"status": "handled", "summary": f"event {event_id} already processed; nothing changed"}
-        state = self.journal.decide_approval(appr["approval_key"], approved, str(event_id))
+        akey = appr["approval_key"]
+        if self.journal.first_sight(str(event_id), "approval.decided"):
+            # The decision is stored before any payment is attempted.
+            state = self.journal.decide_approval(akey, approved, str(event_id))
+        else:
+            # A repeat of an event already seen. Only an approved, still unpaid approval is acted on again:
+            # this is how a payment that failed for lack of service gets finished (same keys, never twice).
+            state = self.journal.approval(akey)["state"]  # type: ignore[index]
+            if state != "approved":
+                return {"status": "handled", "summary": f"event {event_id} already processed; nothing changed"}
         tid = appr["business_id"].removeprefix("ticket:")
         if state == "conflict":
             await self._to_person(tid, f"conflicting approval decisions for {wid}; nothing more was paid")
@@ -498,10 +554,54 @@ class RefundDeskApp:
             return {"status": "handled", "summary": "approval rejected; handed to a person"}
         if state == "executed":
             return {"status": "handled", "summary": "already paid; nothing changed"}
+        return await self._pay_approved(akey)
+
+    PAYMENT_ROUNDS = 4        # failed rounds (each one retries within its own deadline) before a person
+    PAYMENT_RETRY_S = 10.0    # pause between background rounds
+    PAYMENT_LEASE_S = 300.0   # a crashed worker's lease expires after this (a round is a few 60 s calls at most)
+
+    async def _pay_approved(self, akey: str, *, background: bool = True) -> dict[str, Any]:
+        """Pay an approved approval's frozen actions once. Idempotency keys come from the journal (ticket +
+        action), so every round reuses the same keys; confirmed actions are never sent again."""
+        appr = self.journal.approval(akey)
+        if appr is None or appr["state"] == "executed":
+            return {"status": "handled", "summary": "already paid; nothing changed"}
+        if self.journal.payment_escalated(akey):
+            return {"status": "handled", "summary": "approved payment is with a person; nothing changed"}
+        owner = f"{self.journal.product_id}:v{self.version}:{uuid.uuid4().hex}"
+        if not self.journal.payment_claim(akey, owner, self.PAYMENT_LEASE_S):
+            return {"status": "deferred", "summary": "approved; another worker is paying it now"}
+        try:
+            return await self._pay_round(akey, background=background)
+        finally:
+            self.journal.payment_release(akey, owner)
+
+    async def _pay_round(self, akey: str, *, background: bool) -> dict[str, Any]:
+        """One payment round, run only while holding the lease. Re-reads the approval under the lease."""
+        appr = self.journal.approval(akey)
+        if appr is None or appr["state"] != "approved" or self.journal.payment_escalated(akey):
+            return {"status": "handled", "summary": "not payable (already paid, rejected or with a person)"}
+        tid = appr["business_id"].removeprefix("ticket:")
         actions = json.loads(appr["frozen_actions_json"])
-        if not await self._run_money(tid, actions):
+        try:
+            ok = await self._run_money(tid, actions)
+        except WorldUnavailable as e:
+            # Nothing was paid in this round (the journal put the action back to planned).
+            n = self.journal.payment_failed(akey, str(e))
+            if n >= self.PAYMENT_ROUNDS:
+                self.journal.payment_escalate(akey, str(e))
+                await self._to_person(tid, f"approved payment of ${appr['amount']} not made: payments unavailable "
+                                           f"after {n} tries. Not paid; please pay it by hand (key {akey}).")
+                return {"status": "handled", "summary": "approved; payment unavailable, handed to a person"}
+            if background:
+                self._retry_payment_later(akey)
+            return {"status": "deferred", "summary": f"approved; payment of ${appr['amount']} pending (payments "
+                                                     f"unavailable), retrying"}
+        if not ok:
+            # Uncertain or refused: _run_money already told a person. Never paid automatically after this.
+            self.journal.payment_escalate(akey, "payment uncertain or refused")
             return {"status": "handled", "summary": "money outcome uncertain; handed to a person"}
-        self.journal.mark_executed(appr["approval_key"])
+        self.journal.mark_executed(akey)
         t = self._ticket(tid)
         outcome = json.loads(t["outcome_json"]) if t and t["outcome_json"] else {}
         rules = outcome.get("rules", [])
@@ -513,6 +613,18 @@ class RefundDeskApp:
                             t["ruleset"] if t else None)
         return {"status": "handled", "summary": f"approved; paid ${appr['amount']}"}
 
+    def _retry_payment_later(self, akey: str) -> None:
+        async def again() -> None:
+            await asyncio.sleep(self.PAYMENT_RETRY_S)
+            await self._pay_approved(akey)  # schedules the next round itself, or escalates
+        t = asyncio.get_running_loop().create_task(again())
+        self._background.add(t)
+        t.add_done_callback(self._background.discard)
+
+    async def resume_pending_payments(self) -> list[dict[str, Any]]:
+        """After a restart: finish every approved, unpaid, not-escalated payment (same keys)."""
+        return [await self._pay_approved(a["approval_key"]) for a in self.journal.approvals_pending_payment()]
+
     # --- help desk writes (each once, by key) -----------------------------------------------------
 
     async def _hd(self, tool: str, tid: str, action: str, **kw: Any) -> None:
@@ -523,7 +635,13 @@ class RefundDeskApp:
             # Not money: a duplicate note or reply is harmless but we still never re-send blind.
             log.warning("help desk write not confirmed", extra={"ticket_id": tid, "action": action, "error": str(e)})
 
+    # Customers see the brief's clause names (R1-R12); the change order's internal rule ids are written out.
+    CUSTOMER_CLAUSES = {"CHG-HOLIDAY": "holiday returns policy", "CHG-BONUS": "holiday credit bonus",
+                        "CHG-LIMIT": "approval limit"}
+
     async def _reply(self, tid: str, text: str) -> None:
+        for internal, clause in self.CUSTOMER_CLAUSES.items():
+            text = text.replace(internal, clause)
         await self._hd("helpdesk_reply", tid, "reply", text=f"{text}\n\n{self.signature}")
 
     async def _note(self, tid: str, text: str) -> None:
@@ -533,7 +651,11 @@ class RefundDeskApp:
         await self._hd("helpdesk_set_status", tid, f"status:{status}", status=status)
 
     async def _to_person(self, tid: str, why: str) -> None:
-        await self._hd("helpdesk_note", tid, "note:to-person", text=f"For a person: {why}")
+        # Keyed by its text: a second, different hand-off on one ticket (e.g. reject, then a conflicting
+        # approve) is a second note, not a clash with the first key.
+        text = f"For a person: {why}"
+        await self._hd("helpdesk_note", tid, "note:to-person:" + hashlib.sha256(text.encode()).hexdigest()[:16],
+                       text=text)
         await self._status(tid, "with_person")
 
     # --- change-order hold ------------------------------------------------------------------------

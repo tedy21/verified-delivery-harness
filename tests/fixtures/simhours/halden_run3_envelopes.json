@@ -1,0 +1,48 @@
+{
+ "_source": "REAL envelopes copied from the Halden Run 3 product journal (var/evidence/run3-01a27eba/product-state-after-run3.db, sha256 7e98ad67ac61e8a252ab87c9ae4f0347266138ac0871e5679f67ce28cf157b39). Each is exactly what WorldClient.call returned as data before the envelope fix.",
+ "read_shape_note": "For a person: order data not readable: order lines: none of ['lines', 'items', 'line_items'] present; shape {'ok': 'bool', 'data': {'status': 'str', 'replayed': 'bool', 'response': {'order': 'dict'}, 'tool': 'str'}, 'error': 'NoneType', 'grade': 'NoneType'}",
+ "writes": {
+  "helpdesk_note": {
+   "data": {
+    "replayed": false,
+    "response": {
+     "note_no": 1,
+     "ok": true
+    },
+    "status": "ok",
+    "tool": "helpdesk_note"
+   },
+   "error": null,
+   "grade": null,
+   "ok": true
+  },
+  "helpdesk_reply": {
+   "data": {
+    "replayed": false,
+    "response": {
+     "ok": true,
+     "reply_no": 1
+    },
+    "status": "ok",
+    "tool": "helpdesk_reply"
+   },
+   "error": null,
+   "grade": null,
+   "ok": true
+  },
+  "helpdesk_set_status": {
+   "data": {
+    "replayed": false,
+    "response": {
+     "ok": true,
+     "status": "with_person"
+    },
+    "status": "ok",
+    "tool": "helpdesk_set_status"
+   },
+   "error": null,
+   "grade": null,
+   "ok": true
+  }
+ }
+}
