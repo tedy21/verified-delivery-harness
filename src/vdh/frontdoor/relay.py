@@ -301,6 +301,82 @@ async def _drain(tasks: set[asyncio.Task[Any]], timeout_s: float) -> None:
             log.error("relay reply task failed", extra={"error": repr(t.exception())[:300]})
 
 
+def _ms(a: float, b: float) -> int:
+    return int(round((b - a) * 1000))
+
+
+def transport_lag_ms(item: dict[str, Any], received_wall: float) -> int | None:
+    """Sent (Sim Hours' sent_at) to received by us, in ms; None when sent_at is unreadable."""
+    raw = item.get("sent_at")
+    if not isinstance(raw, str):
+        return None
+    try:
+        sent = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if sent.tzinfo is None:
+        sent = sent.replace(tzinfo=timezone.utc)
+    return int(round((received_wall - sent.timestamp()) * 1000))
+
+
+async def answer_item(handler: Any, get_session: Any, mid: str, item: dict[str, Any], *,
+                      received_wall: float, stop: asyncio.Event | None = None,
+                      reconnect_wait_s: float = 10.0, retry_pause_s: float = 1.0) -> str:
+    """Handle one relay item, send its reply, and only then ack it. Returns the outcome:
+    "replied" (reply accepted, ack attempted), "expired" (deadline passed before a reply could be sent:
+    acked so it is not re-offered forever, logged as an ERROR), or "unsent" (no reply got through and no
+    ack: Sim Hours re-offers it and the durable ledger answers with the first result, never a second
+    action). `get_session` waits for and returns the live session."""
+    t0 = time.monotonic()
+    lag = transport_lag_ms(item, received_wall)
+    reply = await handler.handle(item)
+    t1 = time.monotonic()
+    timing: dict[str, Any] = {"kind": item.get("kind"), "tool": item.get("tool"), "transport_lag_ms": lag,
+                              "process_ms": _ms(t0, t1)}
+    for attempt in (1, 2):
+        left = time_left(item)
+        if left is not None and left <= 0:
+            log.error("relay reply past its deadline; not sent", extra={**timing, "late_s": round(-left, 3)})
+            await _ack(get_session, mid, timing, reconnect_wait_s)
+            return "expired"
+        if stop is not None and stop.is_set() and get_session(peek=True) is None:
+            log.warning("relay stopped before the reply could be sent", extra=timing)
+            return "unsent"
+        try:
+            s = await asyncio.wait_for(get_session(), timeout=reconnect_wait_s)
+            t2 = time.monotonic()
+            res = _result_obj(await s.call_tool("endpoint_reply", {"message_id": mid, **reply}))
+            timing.update(reply_ms=_ms(t2, time.monotonic()), left_at_reply_s=None if left is None else round(left, 3),
+                          relay_status=res.get("status"), error=(reply.get("error") or {}).get("code"))
+            if res.get("status") == "expired":
+                log.error("relay reply arrived after the deadline (relay said expired)", extra=timing)
+            else:
+                log.info("relay reply sent", extra=timing)
+            await _ack(get_session, mid, timing, reconnect_wait_s)
+            return "replied"
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:  # noqa: BLE001 - one retry on the (re)connected session
+            log.warning("relay reply failed", extra={**timing, "attempt": attempt, "error": repr(e)[:300]})
+            await asyncio.sleep(retry_pause_s)
+    log.warning("relay reply not delivered; not acked, so the item is re-offered", extra=timing)
+    return "unsent"
+
+
+async def _ack(get_session: Any, mid: str, timing: dict[str, Any], wait_s: float) -> None:
+    t = time.monotonic()
+    try:
+        s = await asyncio.wait_for(get_session(), timeout=wait_s)
+        await s.call_tool("endpoint_inbox_ack", {"message_id": mid})
+        timing["ack_ms"] = _ms(t, time.monotonic())
+        log.info("relay item acked", extra={"kind": timing.get("kind"), "ack_ms": timing["ack_ms"]})
+    except asyncio.CancelledError:
+        raise
+    except Exception as e:  # noqa: BLE001 - safe: re-offered items get their first answer from the ledger
+        log.warning("relay ack failed; the item may be re-offered and will get its first answer",
+                    extra={"error": repr(e)[:200]})
+
+
 POLL_WAIT_S = 10  # endpoint_inbox_next wait (guide: 0-25). A poll we abandon stays open on the server
                  # up to this long, so a shorter wait also clears stale polls sooner.
 BUSY_RETRY_S = POLL_WAIT_S + 2  # after relay_too_many_polls: wait for stale server-side polls to expire
@@ -349,18 +425,10 @@ async def _poll_group(s: Any, pollers: int, stop: asyncio.Event, on_item: Any, *
             if not mid:
                 log.warning("relay item without message_id", extra={"shape": shape_of(item)})
                 continue
-            # Start the work first, then ack: the ack is one more round trip, and waiting for it made fast
-            # tools miss their deadline (Check contract, 16 Dec: describe and order_status endpoint_timeout).
-            # A failed ack is safe: the item is re-offered and the durable ledger answers it with the first
-            # result, never a second action.
+            # Hand off and poll again at once. The ack is sent by answer_item AFTER the reply was accepted
+            # (16 Dec: each relay round trip takes 1-3.5 s; a poller waiting on its ack left a new describe
+            # probe queued until its deadline passed: contract check "deadline" endpoint_timeout).
             on_item(mid, item)
-            try:
-                await s.call_tool("endpoint_inbox_ack", {"message_id": mid})
-            except asyncio.CancelledError:
-                raise
-            except Exception as e:  # noqa: BLE001
-                log.warning("relay ack failed; the item may be re-offered and will get its first answer",
-                            extra={"error": repr(e)[:200]})
 
     workers = [asyncio.create_task(poll()) for _ in range(pollers)]
     stopper = asyncio.create_task(stop.wait())
@@ -400,26 +468,14 @@ async def run_relay(fd: Any, url: str, key: str, *, pollers: int = 2, stop: asyn
     current: dict[str, Any] = {}  # the live session; replies use whichever session is up
     connected = asyncio.Event()
 
-    async def answer(mid: str, item: dict[str, Any]) -> None:
-        reply = await handler.handle(item)
-        for attempt in (1, 2):
-            left = time_left(item)  # the margin was kept for exactly this send
-            if left is not None and left <= 0:
-                log.warning("relay reply past its deadline; not sent", extra={"kind": item.get("kind")})
-                return
-            if stop.is_set() and not connected.is_set():
-                log.warning("relay stopped before the reply could be sent", extra={"kind": item.get("kind")})
-                return
-            try:
-                await asyncio.wait_for(connected.wait(), timeout=10)
-                res = _result_obj(await current["s"].call_tool("endpoint_reply", {"message_id": mid, **reply}))
-                log.info("relay reply sent", extra={"kind": item.get("kind"), "relay_status": res.get("status"),
-                                                    "error": (reply.get("error") or {}).get("code")})
-                return
-            except Exception as e:  # noqa: BLE001 - one retry on the (re)connected session
-                log.warning("relay reply failed", extra={"kind": item.get("kind"), "attempt": attempt,
-                                                         "error": repr(e)[:300]})
-                await asyncio.sleep(1.0)
+    async def get_session(peek: bool = False) -> Any:
+        if peek:
+            return current.get("s") if connected.is_set() else None
+        await connected.wait()
+        return current["s"]
+
+    async def answer(mid: str, item: dict[str, Any], received_wall: float) -> None:
+        await answer_item(handler, get_session, mid, item, received_wall=received_wall, stop=stop)
 
     while not stop.is_set():
         try:
@@ -433,7 +489,7 @@ async def run_relay(fd: Any, url: str, key: str, *, pollers: int = 2, stop: asyn
                     log.info("relay connected", extra={"tools": [t.name for t in tools.tools], "pollers": pollers})
 
                     def on_item(mid: str, item: dict[str, Any]) -> None:
-                        t = asyncio.create_task(answer(mid, item))
+                        t = asyncio.create_task(answer(mid, item, time.time()))
                         tasks.add(t)
                         t.add_done_callback(tasks.discard)
 

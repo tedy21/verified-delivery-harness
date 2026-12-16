@@ -111,7 +111,7 @@ def test_too_many_polls_waits_on_the_same_session_instead_of_failing():
                                                busy_retry_s=0.01))
         await asyncio.wait_for(task, 2)
     asyncio.run(go())  # no exception: busy is not a connection failure
-    assert seen == ["m1"] and s.acked == ["m1"]
+    assert seen == ["m1"] and s.acked == []  # the ack is answer_item's, after the reply (16 Dec)
 
 
 class SlowAckSession(FakeSession):
@@ -132,18 +132,21 @@ class SlowAckSession(FakeSession):
         return await super().call_tool(name, args)
 
 
-def test_work_starts_before_the_ack_round_trip():
-    """Check contract (16 Dec) timed out on describe and order_status: the ack's round trip came first."""
-    s = SlowAckSession([ok({"item": {"message_id": "m1", "kind": "health"}})], ack_s=0.2)
+def test_poller_never_waits_on_an_ack_round_trip():
+    """Contract check (16 Dec): a poller waiting 1-3.5 s on its ack left the next describe probe queued past
+    its deadline. The poller now hands off and polls again; it sends no ack itself."""
+    s = SlowAckSession([ok({"item": {"message_id": "m1", "kind": "health"}}),
+                        ok({"item": {"message_id": "m2", "kind": "health"}})], ack_s=5.0)
+    seen = []
 
     async def go():
         stop = asyncio.Event()
-        task = asyncio.create_task(_poll_group(s, 1, stop, lambda m, i: s.events.append("work")))
-        await asyncio.sleep(0.5)
+        task = asyncio.create_task(_poll_group(s, 1, stop, lambda m, i: seen.append(m)))
+        await asyncio.sleep(0.3)
         stop.set()
         await asyncio.wait_for(task, 2)
     asyncio.run(go())
-    assert s.events[:3] == ["work", "ack-start", "ack-done"]
+    assert seen == ["m1", "m2"] and "ack-start" not in s.events
 
 
 def test_failed_ack_does_not_stop_the_worker():
