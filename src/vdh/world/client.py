@@ -88,6 +88,8 @@ class AmbiguousOutcome(WorldError):
 class ToolInfo:
     name: str
     input_schema: dict[str, Any]
+    output_schema: dict[str, Any] | None = None  # from tools/list when the world declares one
+    description: str = ""
 
     @property
     def is_write(self) -> bool:
@@ -197,12 +199,15 @@ class WorldClient:
     async def connect(self) -> dict[str, ToolInfo]:
         """Read tools/list (retrying only failures that are safe to retry) and save the catalog."""
         res = await self._with_retries("tools/list", lambda s: s.list_tools(), write=False)
-        self.tools = {t.name: ToolInfo(t.name, t.inputSchema or {}) for t in res.tools}
+        self.tools = {t.name: ToolInfo(t.name, t.inputSchema or {}, getattr(t, "outputSchema", None),
+                                       getattr(t, "description", None) or "") for t in res.tools}
         if self.catalog_path is not None:
+            # Evidence of the world's real contract (schemas and descriptions only; no URL, no token).
             self.catalog_path.parent.mkdir(parents=True, exist_ok=True)
             self.catalog_path.write_text(json.dumps(
-                {"mcp_url": self.mcp_url, "fetched_at": time.time(),
-                 "tools": [{"name": t.name, "inputSchema": t.input_schema} for t in self.tools.values()]},
+                {"fetched_at": time.time(),
+                 "tools": [{"name": t.name, "description": t.description, "inputSchema": t.input_schema,
+                            "outputSchema": t.output_schema} for t in self.tools.values()]},
                 indent=2, sort_keys=True))
         return self.tools
 

@@ -211,6 +211,17 @@ def test_mock_halden_shift_end_to_end(shift):
     # --- approval, then the same event twice, then a second event for the same approval ------------
     (aid, appr), = [(k, v) for k, v in world.approvals.items() if v["amount"] == 41200]
     assert appr["channel"] == "refund-approvals"  # contract guide: no "#"
+    # Malformed or unknown events first: none may pay, and none may lock the approval (audit, 16 Dec).
+    # The unknown-id event reuses "ev-1": being refused must not use up the id, so the real "ev-1" below
+    # (the corrected redelivery) is still processed.
+    bad = [{"event_id": "ev-1", "approval_id": "no-such-approval", "decision": "approved"},  # unknown id
+           {"event_id": "ev-x2", "approval_id": aid, "decision": "maybe"},  # not a decision
+           {"event_id": "ev-x3", "approval_id": aid, "decision": 1},  # a number is not True
+           {"event_id": "ev-x4", "approval_id": aid}]  # no decision
+    for i, b in enumerate(bad):
+        rb = deliver(drv, pid, f"r-bad-{i}", "approval.decided", "2026-12-14T09:59:00Z", b)
+        assert rb["status"] == "rejected", (b, rb)
+    assert money_for(world, "HT-1002") == [] and world.status.get("T-E2") != "solved"
     ev = {"event_id": "ev-1", "approval_id": aid, "decision": "approved"}
     r1 = deliver(drv, pid, "r-ev-1", "approval.decided", "2026-12-14T10:00:00Z", ev)
     r2 = deliver(drv, pid, "r-ev-1-dup", "approval.decided", "2026-12-14T10:01:00Z", ev)

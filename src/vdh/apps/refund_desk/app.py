@@ -122,6 +122,15 @@ def unwrap_order(raw: dict[str, Any], line_paths: list[Any]) -> dict[str, Any]:
     return raw
 
 
+def _matches(value: Any, accepted: list[Any]) -> bool:
+    """Exact match for booleans; case-insensitive text match for strings. 1/0 never pass as True/False."""
+    if isinstance(value, bool):
+        return any(isinstance(a, bool) and a is value for a in accepted)
+    if isinstance(value, str):
+        return value.strip().lower() in {a.lower() for a in accepted if isinstance(a, str)}
+    return False
+
+
 class RefundDeskApp:
     def __init__(self, *, version: str, commit: str, mold: Mold, world: Any, conn: sqlite3.Connection,
                  product_id: str, fmap: dict[str, Any] | None = None,
@@ -467,12 +476,17 @@ class RefundDeskApp:
         decision = F.pick_opt(payload, dm["decision"])
         if event_id is None or wid is None or decision is None:
             return {"status": "rejected", "summary": "approval event without event_id, approval id or decision"}
-        if not self.journal.first_sight(str(event_id), "approval.decided"):
-            return {"status": "handled", "summary": f"event {event_id} already processed; nothing changed"}
+        approved = _matches(decision, dm["approved_values"])
+        if not approved and not _matches(decision, dm.get("rejected_values", [])):
+            # Neither approved nor rejected: not a decision. Record nothing, pay nothing.
+            return {"status": "rejected", "summary": "approval decision not recognised; nothing changed"}
+        # Look the approval up before marking the event seen: an event refused here (unknown approval)
+        # must not use up its event_id, or a corrected redelivery with that id would be dropped.
         appr = self.journal.approval_by_world_id(str(wid))
         if appr is None:
             return {"status": "rejected", "summary": f"unknown approval {wid}"}
-        approved = decision in dm["approved_values"] or str(decision).lower() in [str(x).lower() for x in dm["approved_values"]]
+        if not self.journal.first_sight(str(event_id), "approval.decided"):
+            return {"status": "handled", "summary": f"event {event_id} already processed; nothing changed"}
         state = self.journal.decide_approval(appr["approval_key"], approved, str(event_id))
         tid = appr["business_id"].removeprefix("ticket:")
         if state == "conflict":

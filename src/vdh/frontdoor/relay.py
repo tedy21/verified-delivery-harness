@@ -1,7 +1,7 @@
 """Relay transport (Factory contract v1 guide, "Relay transport (behind NAT)").
 
 The harness connects out to Sim Hours' relay MCP server with `Authorization: Bearer <swrelay.v1.…>`
-and loops: endpoint_inbox_next -> endpoint_inbox_ack -> handle -> endpoint_reply. Nothing is Standard
+and loops: endpoint_inbox_next -> handle (started) + endpoint_inbox_ack -> endpoint_reply. Nothing is Standard
 Webhooks signed over the relay; the relay key is the authentication.
 
 Stated by the guide: the four relay tools and their arguments, item kinds (call, health, webhook,
@@ -344,8 +344,18 @@ async def _poll_group(s: Any, pollers: int, stop: asyncio.Event, on_item: Any, *
             if not mid:
                 log.warning("relay item without message_id", extra={"shape": shape_of(item)})
                 continue
-            await s.call_tool("endpoint_inbox_ack", {"message_id": mid})
+            # Start the work first, then ack: the ack is one more round trip, and waiting for it made fast
+            # tools miss their deadline (Check contract, 16 Dec: describe and order_status endpoint_timeout).
+            # A failed ack is safe: the item is re-offered and the durable ledger answers it with the first
+            # result, never a second action.
             on_item(mid, item)
+            try:
+                await s.call_tool("endpoint_inbox_ack", {"message_id": mid})
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:  # noqa: BLE001
+                log.warning("relay ack failed; the item may be re-offered and will get its first answer",
+                            extra={"error": repr(e)[:200]})
 
     workers = [asyncio.create_task(poll()) for _ in range(pollers)]
     stopper = asyncio.create_task(stop.wait())

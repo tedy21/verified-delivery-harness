@@ -1,4 +1,4 @@
-.PHONY: test test-unit test-failure check-config
+.PHONY: test test-unit test-failure check-config preflight
 
 test:
 	uv run pytest
@@ -16,3 +16,6 @@ check-config:
 
 serve:
 	uv run vdh serve
+
+preflight:
+	./scripts/preflight.sh

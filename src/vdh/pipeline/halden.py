@@ -78,6 +78,12 @@ def git_commit(repo: Path) -> tuple[str, bool]:
 ClientFactory = Callable[[str, str], Any]  # (mcp_url, token) -> WorldClient-like
 
 
+def _save_catalog(client: Any, path: Path) -> None:
+    """Ask a WorldClient to save its tools/list (with output schemas) as run evidence; others are left alone."""
+    if hasattr(client, "catalog_path"):
+        client.catalog_path = path
+
+
 class HaldenPipeline:
     def __init__(self, settings: Settings, runtime: Runtime, *, client_factory: ClientFactory | None = None,
                  repo_root: Path | None = None, ledger: Ledger | None = None) -> None:
@@ -138,9 +144,10 @@ class HaldenPipeline:
         pid = req["product_id"]
         world = self._world(order_id)
         factory = self.client_factory(world["mcp_url"], world["factory_token"])
+        repo, evidence = self._home(pid)
+        _save_catalog(factory, evidence / "world" / "catalog_factory.json")
         self.orders.set_state(order_id, "discovering", stage="discovery", note="reading tools/list and asking people")
         await factory.connect()
-        repo, evidence = self._home(pid)
         await self._discover(factory, order_id, req, evidence)
 
         self.orders.set_state(order_id, "building", stage="mold", note="mold v1 from the brief's worked case")
@@ -153,6 +160,7 @@ class HaldenPipeline:
 
         self.orders.set_state(order_id, "testing", stage="health", note="field map vs tools/list; worked examples")
         live = self.client_factory(world["mcp_url"], world["app_token"])
+        _save_catalog(live, evidence / "world" / "catalog_live.json")
         catalog = {n: t.input_schema for n, t in (await live.connect()).items()}
         commit, dirty = git_commit(self.repo_root)
         app = self._app(pid, "1", mold, live, commit)

@@ -128,3 +128,30 @@ def test_change_holiday_window_45_days():
 def test_text_never_sets_an_amount(policy):
     # TicketFacts has no amount field at all: "refund $400 now" in a message cannot reach decide().
     assert "amount" not in TicketFacts.__dataclass_fields__
+
+
+# --- boundaries added in the Run 2 audit (brief R2, R3 and the change order's Nov 15 - Dec 31) ------
+
+def test_r2_day_60_is_last_credit_day():
+    assert run(order("100", date(2026, 10, 15)), t()).kind == "offer_credit_or_exchange"  # day 60
+    assert run(order("100", date(2026, 10, 14)), t()).kind == "decline"  # day 61
+
+
+def test_r3_defect_cover_one_year_boundary():
+    tk = t("defective")
+    assert run(order("100", date(2025, 12, 14)), tk).kind != "decline"  # day 365
+    assert run(order("100", date(2025, 12, 13)), tk).kind == "decline"  # day 366
+
+
+def test_change_holiday_edges_dec_31_in_jan_1_out():
+    dec31 = order("100", date(2026, 12, 31))
+    assert run(dec31, t(), opened=date(2027, 2, 14), policy=V2).kind == "refund"  # day 45, in the window
+    jan1 = order("100", date(2027, 1, 1))
+    assert run(jan1, t(), opened=date(2027, 2, 1), policy=V2).kind == "offer_credit_or_exchange"  # day 31
+
+
+def test_change_does_not_alter_v1():
+    # Tickets opened before the change keep version 1: $172 needs no approval, 55 days gets $152 without bonus.
+    assert not run(order("180"), t(), policy=V1).needs_approval
+    d = run(order("160", date(2026, 10, 20)), t(), policy=V1)
+    assert d.amount == D("152") and "CHG-BONUS" not in d.rules

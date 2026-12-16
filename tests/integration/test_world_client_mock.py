@@ -44,6 +44,11 @@ def test_catalog_comes_from_tools_list_and_is_saved(world, tmp_path):
     saved = json.loads((tmp_path / "world" / "catalog" / "run-x.json").read_text())
     assert {t["name"] for t in saved["tools"]} == set(tools)
     assert "factory-token-x" not in json.dumps(saved)  # the token is never written to evidence
+    assert url not in json.dumps(saved)  # nor the run's world address
+    # Output schemas and descriptions are kept: they are the evidence for response shapes (BLOCKERS FM-1).
+    rec = {t["name"]: t for t in saved["tools"]}["records_get"]
+    assert set(rec) == {"name", "description", "inputSchema", "outputSchema"}
+    assert rec["outputSchema"] == tools["records_get"].output_schema
 
 
 def test_both_tokens_are_sent_as_bearer(world):

@@ -97,6 +97,11 @@ def _public_request(order: SubmitOrder) -> dict[str, Any]:
     return data
 
 
+def _other_run(stored: str | None, incoming: str | None) -> bool:
+    """True only when both runs are known and differ. Without a run id the order id alone decides."""
+    return bool(stored) and bool(incoming) and stored != incoming
+
+
 def new_product_id(client_name: str, order_id: str) -> str:
     """Deterministic, path-safe product id: the same order always maps to the same product."""
     slug = re.sub(r"[^a-z0-9]+", "-", client_name.lower()).strip("-")[:32] or "product"
@@ -126,9 +131,16 @@ class OrderService:
     def _record(self, order: SubmitOrder) -> tuple[SubmitOrderOut, bool]:
         now = utcnow()
         with transaction(self.conn):
-            row = self.conn.execute("SELECT accepted_json FROM orders WHERE order_id=?", (order.order_id,)).fetchone()
+            row = self.conn.execute("SELECT accepted_json, run_id FROM orders WHERE order_id=?",
+                                    (order.order_id,)).fetchone()
             if row is not None:
-                return SubmitOrderOut.model_validate_json(row["accepted_json"]), False
+                if not _other_run(row["run_id"], order.run_id):
+                    return SubmitOrderOut.model_validate_json(row["accepted_json"]), False
+                # Real Run 2 (16 Dec): Sim Hours reuses order ids ("halden-order-1") across runs. Idempotency
+                # is per run: keep the earlier run's order under an archived id and start this one fresh.
+                self.conn.execute("UPDATE orders SET order_id=? WHERE order_id=?",
+                                  (f"{order.order_id}@{row['run_id']}", order.order_id))
+                log.info("order id reused by a new run; earlier order archived", extra={"order_id": order.order_id})
 
             if order.kind == "change":
                 if not order.product_id:
@@ -140,7 +152,10 @@ class OrderService:
                                           message="unknown product_id for change order"), False
                 product_id = order.product_id
             else:
-                product_id = new_product_id(order.client_name, order.order_id)
+                # The run id is part of the product's identity, so a new run never inherits an earlier
+                # run's tickets, journal or versions.
+                product_id = new_product_id(order.client_name, f"{order.run_id}:{order.order_id}"
+                                            if order.run_id else order.order_id)
                 self.conn.execute("INSERT OR IGNORE INTO products(product_id, client_name, created_at) VALUES (?,?,?)",
                                   (product_id, order.client_name, now))
 

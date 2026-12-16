@@ -38,7 +38,9 @@ DEFAULT: dict[str, Any] = {
         "event_id": ["event_id", "id"],  # else the webhook-id, which a retry keeps (page)
         "approval_id": ["approval_id", "id", "approval.id"],
         "decision": ["decision", "status", "approved"],
-        "approved_values": ["approved", "approve", "yes", True],
+        "approved_values": ["approved", "approve", "yes", "true", True],
+        # Only an explicit rejection rejects; any other value changes nothing (it is not a decision).
+        "rejected_values": ["rejected", "reject", "denied", "declined", "no", "false", False],
     },
     "ticket": {  # helpdesk_get_ticket: customer, order id, channel, text and status, reply count, merged into
         # Contract guide: {ticket_id, ticket, text, replies, merged_into}; always read top-level text.

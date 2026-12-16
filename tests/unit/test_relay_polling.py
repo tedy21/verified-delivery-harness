@@ -112,3 +112,50 @@ def test_too_many_polls_waits_on_the_same_session_instead_of_failing():
         await asyncio.wait_for(task, 2)
     asyncio.run(go())  # no exception: busy is not a connection failure
     assert seen == ["m1"] and s.acked == ["m1"]
+
+
+class SlowAckSession(FakeSession):
+    """The ack takes `ack_s` seconds (or fails); records the order of events."""
+
+    def __init__(self, script, ack_s=0.0, ack_fails=False):
+        super().__init__(script=script)
+        self.ack_s, self.ack_fails, self.events = ack_s, ack_fails, []
+
+    async def call_tool(self, name, args):
+        if name == "endpoint_inbox_ack":
+            self.events.append("ack-start")
+            await asyncio.sleep(self.ack_s)
+            if self.ack_fails:
+                raise ConnectionError("ack lost")
+            self.events.append("ack-done")
+            return ok({"acked": True})
+        return await super().call_tool(name, args)
+
+
+def test_work_starts_before_the_ack_round_trip():
+    """Check contract (16 Dec) timed out on describe and order_status: the ack's round trip came first."""
+    s = SlowAckSession([ok({"item": {"message_id": "m1", "kind": "health"}})], ack_s=0.2)
+
+    async def go():
+        stop = asyncio.Event()
+        task = asyncio.create_task(_poll_group(s, 1, stop, lambda m, i: s.events.append("work")))
+        await asyncio.sleep(0.5)
+        stop.set()
+        await asyncio.wait_for(task, 2)
+    asyncio.run(go())
+    assert s.events[:3] == ["work", "ack-start", "ack-done"]
+
+
+def test_failed_ack_does_not_stop_the_worker():
+    s = SlowAckSession([ok({"item": {"message_id": "m1", "kind": "call"}}),
+                        ok({"item": {"message_id": "m2", "kind": "call"}})], ack_fails=True)
+    seen = []
+
+    async def go():
+        stop = asyncio.Event()
+        task = asyncio.create_task(_poll_group(s, 1, stop, lambda m, i: seen.append(m)))
+        await asyncio.sleep(0.3)
+        stop.set()
+        await asyncio.wait_for(task, 2)  # no exception: a lost ack is not a connection failure
+    asyncio.run(go())
+    assert seen == ["m1", "m2"]
