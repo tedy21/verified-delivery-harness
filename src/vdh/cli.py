@@ -18,6 +18,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("check-config", help="load settings from the environment and print them, secrets redacted")
     sub.add_parser("init-db", help="create or migrate the harness database")
     sub.add_parser("serve", help="serve the front door (POST /mcp, GET /health) on $PORT")
+    sub.add_parser("relay", help="answer Sim Hours over the relay (no public URL): needs VDH_RELAY_KEY")
     args = parser.parse_args(argv)
 
     settings = load_settings()
@@ -49,6 +50,25 @@ def main(argv: list[str] | None = None) -> int:
 
         app = build_app(create_halden_front_door(settings))
         uvicorn.run(app, host=settings.vdh_host, port=settings.port, log_config=None, access_log=False)
+        return 0
+    if args.cmd == "relay":
+        import asyncio
+
+        from vdh.frontdoor.relay import run_relay
+        from vdh.pipeline.halden import create_halden_front_door
+
+        if settings.vdh_relay_key is None:
+            log.error("VDH_RELAY_KEY (or SIMHOURS_RELAY_KEY) is not set: register a Relay endpoint and paste its key")
+            return 2
+        if settings.vdh_public_url:
+            log.warning("VDH_PUBLIC_URL is set: over relay the release record must omit webhook_url; unset it")
+        fd = create_halden_front_door(settings)
+        log.info("relay starting", extra={"url": settings.vdh_relay_url})
+        try:
+            asyncio.run(run_relay(fd, settings.vdh_relay_url, settings.vdh_relay_key.get_secret_value(),
+                                  pollers=settings.vdh_relay_pollers))
+        except KeyboardInterrupt:
+            pass
         return 0
     return 2
 

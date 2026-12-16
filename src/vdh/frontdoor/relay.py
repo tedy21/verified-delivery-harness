@@ -1,0 +1,263 @@
+"""Relay transport (Factory contract v1 guide, "Relay transport (behind NAT)").
+
+The harness connects out to Sim Hours' relay MCP server with `Authorization: Bearer <swrelay.v1.…>`
+and loops: endpoint_inbox_next -> endpoint_inbox_ack -> handle -> endpoint_reply. Nothing is Standard
+Webhooks signed over the relay; the relay key is the authentication.
+
+Stated by the guide: the four relay tools and their arguments, item kinds (call, health, webhook,
+probe), message_id, sent_wall_ms, re-offer after 30 s with the same message_id, output <= 64 KiB,
+error as {"code": ...}, max 4 concurrent polls.
+NOT stated (BLOCKERS RELAY-1): the field names inside an item beyond those. The parser below accepts
+the plausible spellings and logs each kind's shape (keys and types, never values) on first sight, so
+the first real run shows the true layout. An item it cannot read is answered with an error, never
+guessed at.
+
+Exactly-once: each item is claimed in the durable webhook ledger (key: its webhook_id when it carries
+one, else its message_id) before it is handled; a re-offered or repeated item gets the first answer.
+The tools below are idempotent on order_id / request_id as well.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import logging
+import time
+from datetime import timedelta
+from typing import Any
+
+from vdh.frontdoor.auth import Claim, WebhookLedger, webhook_ledger_for
+from vdh.frontdoor.contract import Deliver
+
+log = logging.getLogger("vdh.relay")
+
+MAX_OUTPUT = 64 * 1024
+TOOLS = ("describe", "submit_order", "order_status", "deliver")
+
+
+def shape_of(v: Any, depth: int = 0) -> Any:
+    """Keys and types only (never values): safe to log."""
+    if isinstance(v, dict) and depth < 4:
+        return {k: shape_of(x, depth + 1) for k, x in list(v.items())[:30]}
+    if isinstance(v, list):
+        return [shape_of(v[0], depth + 1)] if v and depth < 4 else []
+    return type(v).__name__
+
+
+def _as_obj(v: Any) -> Any:
+    if isinstance(v, (str, bytes)):
+        try:
+            return json.loads(v)
+        except ValueError:
+            return v
+    return v
+
+
+def _first(d: dict[str, Any], *keys: str) -> Any:
+    for k in keys:
+        if isinstance(d, dict) and d.get(k) not in (None, ""):
+            return d[k]
+    return None
+
+
+class RelayItemError(ValueError):
+    def __init__(self, code: str, detail: str = "") -> None:
+        super().__init__(f"{code}: {detail}")
+        self.code, self.detail = code, detail
+
+
+def parse_call(item: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+    """(tool name, arguments) from a `call` item, accepting a direct or JSON-RPC tools/call layout."""
+    body = _as_obj(_first(item, "call", "body", "payload", "request", "message", "data")) or item
+    if not isinstance(body, dict):
+        raise RelayItemError("unreadable_item", "call body is not an object")
+    params = _as_obj(body.get("params")) if isinstance(body.get("params"), (dict, str)) else None
+    if isinstance(params, dict) and (body.get("method") in (None, "tools/call")):
+        name, args = _first(params, "name", "tool"), _first(params, "arguments", "args", "input")
+    else:
+        name = _first(body, "tool", "name", "tool_name")
+        if name is None and body.get("method") not in (None, "tools/call"):
+            name = body.get("method")
+        args = _first(body, "arguments", "args", "input", "params")
+    args = _as_obj(args) if args is not None else {}
+    if not isinstance(name, str) or not isinstance(args, dict):
+        raise RelayItemError("unreadable_item", "no tool name / arguments object")
+    return name, args
+
+
+def _dump(model: Any) -> dict[str, Any]:
+    out = model.model_dump(mode="json") if hasattr(model, "model_dump") else dict(model)
+    return {k: v for k, v in out.items() if v is not None}  # contract: optional fields absent, never null
+
+
+class RelayHandler:
+    """Turns one relay item into its reply. Transport-free, so it is unit-tested directly."""
+
+    def __init__(self, fd: Any, mcp: Any, ledger: WebhookLedger, wait_s: float = 60.0) -> None:
+        self.fd, self.mcp, self.ledger, self.wait_s = fd, mcp, ledger, wait_s
+        self._seen_kinds: set[str] = set()
+
+    async def handle(self, item: dict[str, Any]) -> dict[str, Any]:
+        """{"output": {...}} or {"error": {"code": ...}} for endpoint_reply."""
+        kind = str(item.get("kind") or "")
+        if kind not in self._seen_kinds:
+            self._seen_kinds.add(kind)
+            log.info("relay item shape (first of its kind)", extra={"kind": kind, "shape": shape_of(item)})
+        if kind in ("health", "probe"):
+            return {"output": _dump(self.fd.describe())}  # read-only: no dedupe needed
+        if kind not in ("call", "webhook"):
+            return {"error": {"code": "unsupported_kind"}}
+
+        mid = str(_first(item, "message_id", "id") or "")
+        dedupe = _first(item, "webhook_id") or _first(_as_obj(item.get("headers")) or {}, "webhook-id") or mid
+        if not dedupe:
+            return {"error": {"code": "unreadable_item"}}
+        body_sha = hashlib.sha256(json.dumps(
+            {k: v for k, v in item.items() if k not in ("message_id", "sent_wall_ms", "attempt", "deadline_ms")},
+            sort_keys=True, default=str).encode()).hexdigest()
+        key = f"relay:{dedupe}"
+        claim, stored = self.ledger.claim(key, body_sha)
+        t0 = time.monotonic()
+        while claim is Claim.IN_PROGRESS and time.monotonic() - t0 < self.wait_s:
+            await asyncio.sleep(0.2)
+            claim, stored = self.ledger.claim(key, body_sha)
+        if claim is Claim.DONE and stored is not None:
+            log.info("relay repeat answered with the first result", extra={"kind": kind, "dedupe_id": dedupe})
+            return json.loads(stored.body)
+        if claim is Claim.MISMATCH:
+            return {"error": {"code": "duplicate_id_different_body"}}
+        if claim is Claim.IN_PROGRESS:
+            return {"error": {"code": "in_progress"}}
+
+        try:
+            reply = await (self._call(item) if kind == "call" else self._webhook(item, str(dedupe)))
+        except RelayItemError as e:
+            self.ledger.release(key)
+            log.warning("relay item not readable", extra={"kind": kind, "error": str(e), "shape": shape_of(item)})
+            return {"error": {"code": e.code}}
+        except Exception as e:  # noqa: BLE001 - a tool failure is answered, never left hanging
+            self.ledger.release(key)
+            log.exception("relay item failed", extra={"kind": kind})
+            return {"error": {"code": "tool_error", "message": str(e)[:300]}}
+        raw = json.dumps(reply).encode()
+        if len(raw) > MAX_OUTPUT:
+            reply = {"error": {"code": "output_too_large"}}
+            raw = json.dumps(reply).encode()
+        self.ledger.finish(key, 200, "application/json", raw)
+        return reply
+
+    async def _call(self, item: dict[str, Any]) -> dict[str, Any]:
+        name, args = parse_call(item)
+        if name not in TOOLS:
+            raise RelayItemError("unknown_tool", name)
+        t0 = time.monotonic()
+        out = await self.mcp._tool_manager.call_tool(name, args, convert_result=False)
+        log.info("relay call answered", extra={"tool": name, "latency_ms": int((time.monotonic() - t0) * 1000)})
+        return {"output": _dump(out)}
+
+    async def _webhook(self, item: dict[str, Any], webhook_id: str) -> dict[str, Any]:
+        """World -> app webhook over the relay (guide: "sent as kind: webhook over relay")."""
+        body = _as_obj(_first(item, "body", "payload", "data", "event", "webhook")) or item
+        if isinstance(body, dict) and "type" not in body and isinstance(_as_obj(body.get("body")), dict):
+            body = _as_obj(body["body"])
+        if not isinstance(body, dict) or not isinstance(body.get("type"), str):
+            raise RelayItemError("unreadable_item", "webhook without {type, data}")
+        product = _first(item, "product_id") or _first(body, "product_id") or self._product_for(
+            _first(item, "run_id") or _first(body, "run_id"))
+        if not product:
+            raise RelayItemError("unknown_product", "no product for this webhook")
+        out = await self.fd.deliveries.deliver(Deliver(
+            product_id=str(product), request_id=f"wh:{webhook_id}", kind=body["type"],
+            virtual_now=body.get("timestamp"), payload=body.get("data") or {}))
+        log.info("relay webhook answered", extra={"product_id": product, "kind": body["type"], "status": out.status})
+        return {"output": _dump(out)}
+
+    def _product_for(self, run_id: Any) -> str | None:
+        conn = self.fd.orders.conn
+        row = None
+        if run_id:
+            row = conn.execute("SELECT product_id FROM orders WHERE run_id=? ORDER BY created_at DESC LIMIT 1",
+                               (str(run_id),)).fetchone()
+        if row is None:  # one open run per endpoint (max_open_runs: 1): the latest product is this run's
+            row = conn.execute("SELECT product_id FROM orders ORDER BY created_at DESC LIMIT 1").fetchone()
+        return row["product_id"] if row else None
+
+
+def _result_obj(res: Any) -> dict[str, Any]:
+    if getattr(res, "isError", False):
+        text = " ".join(getattr(c, "text", "") for c in res.content or [])
+        raise RuntimeError(f"relay tool error: {text[:300]}")
+    if isinstance(res.structuredContent, dict):
+        return res.structuredContent
+    for c in res.content or []:
+        obj = _as_obj(getattr(c, "text", None))
+        if isinstance(obj, dict):
+            return obj
+    return {}
+
+
+async def run_relay(fd: Any, url: str, key: str, *, pollers: int = 3, stop: asyncio.Event | None = None) -> None:
+    """Connect, poll and answer until `stop` is set; reconnect with backoff on any failure."""
+    from mcp import ClientSession
+    from mcp.client.streamable_http import streamablehttp_client
+
+    from vdh.frontdoor.server import build_mcp
+
+    handler = RelayHandler(fd, build_mcp(fd), webhook_ledger_for(fd.settings.harness_db_path),
+                           wait_s=float(fd.settings.vdh_deliver_deadline_s))
+    stop = stop or asyncio.Event()
+    pollers = max(1, min(int(pollers), 4))  # guide: max 4 concurrent polls
+    backoff = 1.0
+    tasks: set[asyncio.Task[Any]] = set()
+
+    while not stop.is_set():
+        try:
+            async with streamablehttp_client(url, headers={"Authorization": f"Bearer {key}"}, timeout=40) as (r, w, _):
+                async with ClientSession(r, w, read_timeout_seconds=timedelta(seconds=45)) as s:
+                    await s.initialize()
+                    tools = await s.list_tools()
+                    log.info("relay connected", extra={"tools": [t.name for t in tools.tools], "pollers": pollers})
+                    backoff = 1.0
+
+                    async def answer(mid: str, item: dict[str, Any]) -> None:
+                        reply = await handler.handle(item)
+                        try:
+                            res = _result_obj(await s.call_tool("endpoint_reply", {"message_id": mid, **reply}))
+                        except Exception as e:  # noqa: BLE001
+                            log.warning("relay reply failed", extra={"kind": item.get("kind"), "error": repr(e)[:300]})
+                            return
+                        log.info("relay reply sent", extra={"kind": item.get("kind"), "relay_status": res.get("status"),
+                                                            "error": (reply.get("error") or {}).get("code")})
+
+                    async def poll() -> None:
+                        while not stop.is_set():
+                            got = _result_obj(await s.call_tool("endpoint_inbox_next", {"wait_s": 20}))
+                            item = got.get("item")
+                            if not isinstance(item, dict):
+                                continue
+                            mid = str(item.get("message_id") or "")
+                            if not mid:
+                                log.warning("relay item without message_id", extra={"shape": shape_of(item)})
+                                continue
+                            await s.call_tool("endpoint_inbox_ack", {"message_id": mid})
+                            t = asyncio.create_task(answer(mid, item))
+                            tasks.add(t)
+                            t.add_done_callback(tasks.discard)
+
+                    workers = [asyncio.create_task(poll()) for _ in range(pollers)]
+                    stopper = asyncio.create_task(stop.wait())
+                    done, _ = await asyncio.wait([*workers, stopper], return_when=asyncio.FIRST_COMPLETED)
+                    for t in [*workers, stopper]:
+                        t.cancel()
+                    for t in done:
+                        if t is not stopper and t.exception():
+                            raise t.exception()  # type: ignore[misc]
+        except asyncio.CancelledError:
+            raise
+        except BaseException as e:  # noqa: BLE001 - keep the relay up; log and reconnect
+            if stop.is_set():
+                break
+            log.warning("relay connection lost; reconnecting", extra={"error": repr(e)[:300], "backoff_s": backoff})
+            await asyncio.sleep(backoff)
+            backoff = min(backoff * 2, 30.0)

@@ -48,6 +48,10 @@ class Settings(BaseSettings):
     # sends to the app's webhook_url. Shown on the run page; never logged.
     vdh_app_webhook_secret: SecretStr | None = None
     vdh_public_url: str | None = None
+    # Relay transport (no public URL): the shown-once swrelay.v1.… key and the relay MCP URL.
+    vdh_relay_key: SecretStr | None = Field(default=None, validation_alias=AliasChoices("VDH_RELAY_KEY", "SIMHOURS_RELAY_KEY"))
+    vdh_relay_url: str = "https://simhours.10academy.org/api/mcp/relay"
+    vdh_relay_pollers: int = 3
     # Contract guide: during Check contract world.mcp_url is synthetic; only https worlds are built
     # against. Mock tests set this to allow their local http world.
     vdh_allow_http_world: bool = False  # https://<tunnel>; the app webhook URL is built from it
@@ -97,7 +101,8 @@ class Settings(BaseSettings):
     def secret_values(self) -> list[str]:
         """Every secret value currently configured, for the log redactor."""
         out = []
-        for s in (self.simhours_model_api_key, self.vdh_registration_secret, self.vdh_app_webhook_secret):
+        for s in (self.simhours_model_api_key, self.vdh_registration_secret, self.vdh_app_webhook_secret,
+                  self.vdh_relay_key):
             if s is not None and s.get_secret_value():
                 out.append(s.get_secret_value())
         return out
