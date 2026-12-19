@@ -118,6 +118,12 @@ def main(argv: list[str] | None = None) -> int:
                 (dst / "mold").mkdir(exist_ok=True)
                 (dst / f).write_text(_git(repo, "show", f"HEAD:{f}") + "\n" if own else (repo / f).read_text())
 
+    # every version each runtime registered, from the databases that are not in the repository
+    (ldir / "versions.jsonl").write_text("".join(json.dumps(
+        {"product_id": v["product_id"], "version": v["version"], "commit": v["commit_sha"], "registered_at": v["created_at"],
+         "sim_run_id": run_of.get(v["product_id"]), "source": "table versions of harness.db, exported by scripts/gen_evidence.py"}) + "\n"
+        for v in rows_of("SELECT product_id, version, commit_sha, created_at FROM versions ORDER BY created_at") if not v["product_id"].startswith("check-")))
+
     # RELEASES.md
     rel_rows = []
     releases = ledger("releases")
@@ -190,7 +196,13 @@ def main(argv: list[str] | None = None) -> int:
                    f"model cost {cost} USD ({'no model calls' if not cost else 'from model_calls'}).")
     res += ["", "The answer time is the harness's own. It does not include the way to and from Sim Hours; see the notes for replies that came too late."]
     res += ["", "## Routing changes", ""]
-    res += [f"- {r['stage']}: {r['from']} -> {r['to']}. Reason: {r['reason']}" for r in routing] or ["None recorded."]
+    for r in routing:
+        res += [f"### {r['id']}: {r['stage']}, {r['from']} -> {r['to']}", "", f"- Reason: {r['reason']}.",
+                f"- Decided {r['decided_at']} ({r['decision_source']}); written to the ledger {r['recorded_at'][:10]}.", f"- Measured: {r['level']}.", "",
+                "| Measure | Before | After |", "|---|---|---|", *(f"| {k} | {v['before']} | {v['after']} |" for k, v in r["effect"].items()), "",
+                f"Not shown: {r['limits']}", ""]
+    if not routing:
+        res.append("None recorded.")
     (out / "RESULTS.md").write_text("\n".join(res) + "\n" + notes("RESULTS.md"))
     print(json.dumps({"runs": {k: len(v) for k, v in per_run.items()}, "releases": len(rel_rows),
                       "releases_missing_commit": len(missing), "stage_runs": len(stages)}))

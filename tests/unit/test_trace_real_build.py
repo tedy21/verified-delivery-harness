@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import re
+import runpy
 import subprocess
 from decimal import Decimal
 from pathlib import Path
@@ -56,8 +57,8 @@ def test_release_to_commit_issue_rules_and_answers(r, repos):
 def test_every_mold_decision_has_an_answer_or_a_marked_default_with_its_reason(f):
     sheet = yaml.safe_load(f.read_text())
     talk = "".join(x.read_text() for x in (ROOT / "conversations").glob(f"{f.parts[-3].rsplit('-', 1)[0]}-*/**/*.jsonl"))  # the second Larkspur product cites the first run's interview
-    decided = [x for part in ("rules", "kinds", "delivery_kinds", "services") for x in sheet.get(part) or []]
-    assert sheet["rules"]
+    decided = [x for part in ("rules", "deliveries", "services") for x in sheet.get(part) or []]
+    assert sheet["rules"] and sheet["deliveries"]
     for d in decided:
         cited = d.get("source_qids") or []
         assert d["default_reason"] if d.get("default") else cited, (d.get("id"), d)
@@ -80,6 +81,31 @@ def test_model_call_costs_add_up_to_the_reported_total():
     assert f"{len(calls)} calls in ledger/model_calls.jsonl, {sum(Decimal(c['cost_usd']) for c in calls)} USD" in (ROOT / "RESULTS.md").read_text()
 
 
+def test_routing_changes_have_a_reason_and_an_effect_that_the_records_give_again():
+    script = runpy.run_path(str(ROOT / "scripts/record_routing.py"))
+    kept = {r["id"]: r for r in rows("ledger/routing_changes.jsonl")}
+    for c in script["changes"]():
+        assert {k: kept[c["id"]][k] for k in c} == c
+        assert c["reason"] and all((ROOT / e.split("#")[0]).exists() for e in [*c["evidence"], c["decision_source"]])
+        assert all(f"| {m} | {v['before']} | {v['after']} |" in (ROOT / "RESULTS.md").read_text() for m, v in c["effect"].items())
+
+
+def test_the_barrier_audit_is_what_the_bundles_give():
+    assert runpy.run_path(str(ROOT / "scripts/audit_barrier.py"))["text"]() == (ROOT / "checks/larkspur/results/barrier-audit.txt").read_text()
+    assert "10 of 10 released commits hold acceptance checks" in (ROOT / "checks/larkspur/results/barrier-audit.txt").read_text()
+
+
+def test_trace_is_what_the_records_give():
+    assert (ROOT / "TRACE.md").read_text() == runpy.run_path(str(ROOT / "scripts/trace.py"))["text"]()
+
+
+def test_the_raw_check_output_of_each_gated_release_fits_its_gate_record():
+    passed = {g["gate_id"]: g for g in rows("ledger/gate_decisions.jsonl")}
+    for r in (r for r in RELEASES if r["gate_id"] in passed):
+        out = (ROOT / f"checks/larkspur/results/gate-runs/{r['product_id']}/v{r['version']}/result.txt").read_text()
+        assert len(re.findall(r"^PASS ", out, re.M)) == passed[r["gate_id"]]["checks_run"] and not re.search(r"^FAIL ", out, re.M)
+
+
 def test_the_recorded_grades_are_the_ones_reported():
     """The first records are never replaced by later, better ones."""
     g = json.loads((ROOT / "checks/larkspur/results/grades.json").read_text())
@@ -87,3 +113,14 @@ def test_the_recorded_grades_are_the_ones_reported():
     text = (ROOT / "checks/larkspur/results/run-comparison.md").read_text()
     cases = [x.split(" | ") for x in text.splitlines() if x.startswith(("| LK-", "| packing", "| larkspur"))]
     assert len(cases) == 42 and sum(c[1] == "correct" for c in cases) == 26 and sum(c[2].startswith("correct") for c in cases) == 9
+
+
+def test_the_grades_copied_by_hand_agree_with_the_records_of_sim_hours():
+    hand = json.loads((ROOT / "checks/larkspur/results/grades.json").read_text())
+    kept = [json.loads(f.read_text()) for f in (ROOT / "evidence").glob("larkspur-*-grade.json")]
+    assert {k["run_id"] for k in kept} == set(hand)
+    counts = lambda x: re.findall(r"\d+ of \d+", str(x))  # noqa: E731
+    for k in kept:
+        h = hand[k["run_id"]]
+        assert k["grade"]["composite"] == h["composite"] and k["grade_match"]
+        assert all(counts(a["detail"]) == counts(h["axes"].get(a["axis"])) for a in k["grade"]["axes"])

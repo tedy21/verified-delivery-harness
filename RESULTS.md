@@ -55,7 +55,36 @@ The answer time is the harness's own. It does not include the way to and from Si
 
 ## Routing changes
 
-None recorded.
+### route-1: discovery, model-led interview (anthropic/claude-haiku-5.5) -> prepared questions asked by code, no model
+
+- Reason: the model-led interview missed three of seven critical requirements in its offline test, among them the EUR 300 approval limit.
+- Decided 2026-12-18 (checks/interview/results/REPORT.md); written to the ledger 2026-12-19.
+- Measured: L0: offline, the same recorded people and the same scorer.
+
+| Measure | Before | After |
+|---|---|---|
+| model cost (USD) | 0.0106480 | 0 |
+| model time (s) | 69.2 | 0 |
+| questions asked | 45 | 39 |
+| requirements found, of 7 | 4 | 7 |
+
+Not shown: The prepared questions were written with the recorded answers known. The 19 topics of 18 December found 6 of 7 on this replay; the 23 used live are measured here. One model run. The model was never the live route: it was tested for it and rejected.
+
+### route-2: discovery, operator with an AI coding assistant, question by question -> prepared questions asked by code, no model
+
+- Reason: the first scored run missed one of seven requirements, and the model-led interview had failed its test (route-1).
+- Decided 2026-12-18 (checks/larkspur/launch.sh); written to the ledger 2026-12-19.
+- Measured: L4: scored runs, one before and three after.
+
+| Measure | Before | After |
+|---|---|---|
+| first question to last answer (s) | 763 | 426 (01a28df0), 58 (01a28e79), 53 (01a28ec1) |
+| model cost in the ledger (USD) | 0 | 0 |
+| questions asked | 54 | 40 (01a28df0), 39 (01a28e79), 39 (01a28ec1) |
+| requirements found, of 7 | 6 of 7 (01a288c2) | 7 of 7 (01a28df0), 7 of 7 (01a28e79), 7 of 7 (01a28ec1) |
+
+Not shown: The same client each time, so the later questions knew the first answers. The time also depends on how fast Sim Hours answered. What the operator's assistant cost before the change was not recorded, so no saving in money is claimed.
+
 
 # Notes written by hand
 

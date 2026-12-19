@@ -24,6 +24,7 @@ __pycache__/
 !RELEASES.md
 !RESULTS.md
 !CLAIMS.md
+!TRACE.md
 !checks/**/*.md
 docs/
 CLAUDE.md
