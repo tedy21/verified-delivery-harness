@@ -48,12 +48,28 @@ def load_qids(path: Path) -> set[str]:
     return qids
 
 
-def validate(mold: Mold, *, base_dir: Path, previous: Mold | None = None,
+def load_records(path: Path) -> list[dict[str, Any]]:
+    out = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(rec, dict) and "qid" in rec:
+            out.append(rec)
+    return out
+
+
+def validate(mold: Mold, *, base_dir: Path, previous: Mold | None = None, live: Mold | None = None,
              catalog: dict[str, dict[str, Any]] | None = None) -> Report:
-    """`base_dir` resolves the mold's relative conversation paths. `catalog` maps tool name -> inputSchema."""
+    """`base_dir` resolves the mold's relative conversation paths. `catalog` maps tool name -> inputSchema.
+
+    `previous` is the parent in the version history. `live` is the version being served, when that is an older one
+    (the parent was built but its release was blocked): what counts as changed is judged against `live`."""
     rep = Report()
 
     known_qids: set[str] = set()
+    records: list[dict[str, Any]] = []
     for rel in mold.conversation_files:
         p = (base_dir / rel).resolve()
         if base_dir.resolve() not in p.parents and p != base_dir.resolve():
@@ -63,6 +79,7 @@ def validate(mold: Mold, *, base_dir: Path, previous: Mold | None = None,
             rep.errors.append(f"MOLD-2 conversation file {rel} does not exist")
             continue
         known_qids |= load_qids(p)
+        records += load_records(p)
 
     for path, item in mold.decided_items():
         rep.decisions += 1
@@ -77,11 +94,19 @@ def validate(mold: Mold, *, base_dir: Path, previous: Mold | None = None,
     if previous is not None:
         if previous.product_id != mold.product_id or mold.version != previous.version + 1:
             rep.errors.append("MOLD-3 a change version must follow its parent version of the same product")
-        d = diff_molds(previous, mold)
+        d = diff_molds(live or previous, mold)
         for rid in d.rules_added + [c.id for c in d.rules_changed]:
             rule = next(r for r in mold.rules if r.id == rid)
             if rule.effective_from is None:
                 rep.errors.append(f"MOLD-3 rule {rid} changed in v{mold.version} but has no effective_from")
+
+    if mold.program is not None:
+        from vdh.mold.program import validate_program
+
+        from vdh.mold.evidence import check_evidence
+
+        rep.errors += [f"PROG {e}" for e in validate_program(mold.program, {r.id: r for r in mold.rules}, catalog)]
+        rep.errors += check_evidence(mold, records)
 
     if catalog is not None:
         for s in mold.services:

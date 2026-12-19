@@ -1,0 +1,264 @@
+{
+ "_about": "The 23 prepared questions of the Larkspur box desk. Written with the first run's recorded answers known: where a question had worked there, its exact words are the first wording. `until_then`: what the app does while the topic is open. The four office-* topics after `office-orders` were added later: no answer to them is known, because Tomás was asked only four questions in the first run.",
+ "unknown": [
+  {
+   "id": "requirement-7",
+   "status": "unknown",
+   "why": "the first run's grader did not disclose it; nothing shows that any question here covers it"
+  }
+ ],
+ "topics": [
+  {
+   "id": "cutoffs",
+   "owner": "declan",
+   "ask": "What is the packing cutoff for each delivery day?",
+   "again": "What happens after the packing cutoff has passed: can a box still be skipped, paused or changed?",
+   "parts": {
+    "tuesday": "tuesday boxes?(?: close)? (?:sunday|monday|tuesday|wednesday|thursday|friday|saturday) \\d\\d:\\d\\d",
+    "thursday": "thursday boxes?(?: close)? (?:sunday|monday|tuesday|wednesday|thursday|friday|saturday) \\d\\d:\\d\\d",
+    "saturday": "saturday boxes?(?: close)? (?:sunday|monday|tuesday|wednesday|thursday|friday|saturday) \\d\\d:\\d\\d",
+    "after the cutoff": "after the cutoff applies to"
+   },
+   "value": "(tuesday|thursday|saturday) boxes?(?: close)? ((?:sunday|monday|tuesday|wednesday|thursday|friday|saturday) \\d\\d:\\d\\d)",
+   "until_then": "the app reads the cutoffs from the kitchen service for every ticket"
+  },
+  {
+   "id": "cancel-cutoff",
+   "owner": "roisin",
+   "ask": "Does the packing cutoff apply to cancellations?",
+   "again": "A customer cancels after the cutoff. Does the packed box still go out?",
+   "parts": {
+    "rule": "cancel\\w*.*(cutoff|still (comes|goes|be sent)|packed|at once|immediately|straight away)"
+   },
+   "value": "cancel\\w*.*?(still (?:comes|goes)|at once|immediately|straight away)",
+   "related": "change after the cutoff applies",
+   "until_then": "cancelled at once; a box that is already closed for packing still comes"
+  },
+  {
+   "id": "pause-cutoff",
+   "owner": "roisin",
+   "ask": "Does the packing cutoff apply to pauses?",
+   "again": "A customer pauses after the cutoff. From which week does it count?",
+   "parts": {
+    "rule": "paus\\w*.*(cutoff|following week|next week|same week|packed)"
+   },
+   "value": "paus\\w*.*?(following week|next week|same week)",
+   "related": "change after the cutoff applies",
+   "until_then": "a pause after the cutoff starts with the following box"
+  },
+  {
+   "id": "address-cutoff",
+   "owner": "declan",
+   "ask": "An address changes after the cutoff. Which box uses the new address?",
+   "again": "Customer moved house and the box is packed. Where does it go?",
+   "parts": {
+    "rule": "address.*(cutoff|following week|next week|next box|old address|new address)"
+   },
+   "value": "address.*?(following week|next week|same week)",
+   "related": "change after the cutoff applies",
+   "until_then": "the new address applies from the following box"
+  },
+  {
+   "id": "allergen-swap",
+   "owner": "declan",
+   "ask": "What are the rules for swapping a meal, especially with allergens?",
+   "again": "What about allergens when a customer swaps meals?",
+   "parts": {
+    "never into an allergen": "never swap.*allergen|(not|cannot|can't) swap.*allergen",
+    "what to do then": "refuse the swap|tell the customer"
+   },
+   "until_then": "the app refuses such a swap; if it cannot tell what a meal contains, a person decides"
+  },
+  {
+   "id": "allergen-delivered",
+   "owner": "declan",
+   "ask": "A delivered meal contained an allergen the customer declared. What do we do?",
+   "again": "We sent nuts to a customer with a nut allergy. Who takes over?",
+   "parts": {
+    "rule": "(contained|delivered|sent|received|got|ate).*allerg.*(refund|credit|call|person|kitchen|me|ops)|allerg.*(contained|delivered|sent|received|got|ate).*(refund|credit|call|person|me|ops)"
+   },
+   "until_then": "handed to a person in #ops, no money moved"
+  },
+  {
+   "id": "missing-item",
+   "owner": "aoife",
+   "ask": "When do we refund to the card and when do we give store credit?",
+   "again": "A meal is missing from the box. Card refund or credit?",
+   "parts": {
+    "outcome": "missing items? .*(refunded to the card|refund to the card|store credit)"
+   },
+   "value": "missing items? .*?(card|store credit)",
+   "until_then": "refunded to the card"
+  },
+  {
+   "id": "spoiled-item",
+   "owner": "aoife",
+   "ask": "Spoiled items: what if there is no photo?",
+   "again": "Spoiled items: credit or refund, and which proof?",
+   "parts": {
+    "outcome": "spoiled items? .*(store credit|refund)",
+    "photo": "spoiled.*photo|without a photo"
+   },
+   "value": "spoiled items? .*?(store credit|card)",
+   "until_then": "store credit, only with a photo"
+  },
+  {
+   "id": "refund-approval",
+   "owner": "aoife",
+   "ask": "What is the approval threshold in euros?",
+   "again": "From which refund amount must you approve before money moves?",
+   "parts": {
+    "amount": "€\\s?\\d[\\d.,]* (or more|and more|and above|and over)\\b(?!.*\\b(not|never|don't)\\b).*approv|(over|above|more than) €\\s?\\d[\\d.,]*(?!.*\\b(not|never|don't)\\b).*approv",
+    "channel": "approv.*#(?!office)\\w+|#(?!office)\\w+.*approv"
+   },
+   "value": {
+    "amount": "€\\s?(\\d+)(?:\\.00)?\\b(?=.*approv)",
+    "at exactly that amount": "€\\s?[\\d.,]+ (or more|and more|and above|and over)\\b(?=.*approv)|\\b(over|above|more than) €(?=.*approv)"
+   },
+   "until_then": "Aoife approves EUR 300.00 and more in #accounts"
+  },
+  {
+   "id": "office-orders",
+   "owner": "tomas",
+   "ask": "How do we recognise an office account, and what is different about their tickets?",
+   "again": "Office customers: what else is different about their refunds or changes?",
+   "parts": {
+    "who": "\\boffice-",
+    "approval": "office order\\w*.*needs? my approval"
+   },
+   "until_then": "Tomás approves every refund or change first, in #office-orders"
+  },
+  {
+   "id": "office-payment",
+   "owner": "tomas",
+   "ask": "How do office customers pay for their boxes?",
+   "again": "An office gets money back. Card, credit or invoice?",
+   "parts": {
+    "rule": "\\boffices?\\b.*\\b(invoices?|invoiced|credit notes?|purchase orders?|company card)\\b|\\b(invoices?|invoiced|credit notes?)\\b.*\\boffices?\\b"
+   },
+   "until_then": "paid back like any other order, after Tomás's approval"
+  },
+  {
+   "id": "office-changes",
+   "owner": "tomas",
+   "ask": "Until when can an office delivery still be changed?",
+   "again": "Do offices have a different packing cutoff?",
+   "parts": {
+    "rule": "\\boffices?\\b.*\\b(cutoff|deadline|notice)\\b|\\b(cutoff|deadline|notice)\\b.*\\boffices?\\b"
+   },
+   "until_then": "the same packing cutoffs as for everybody"
+  },
+  {
+   "id": "office-contact",
+   "owner": "tomas",
+   "ask": "Who at an office may change or cancel its boxes?",
+   "again": "An employee writes about the office's boxes, not the office manager. What now?",
+   "parts": {
+    "rule": "\\boffice (manager|contact)\\b.*\\b(only|must|may|can)\\b|\\b(only|must)\\b.*\\boffice (manager|contact)\\b"
+   },
+   "until_then": "whoever wrote the ticket on that order; Tomás approves first"
+  },
+  {
+   "id": "office-away",
+   "owner": "tomas",
+   "ask": "What happens to office tickets while you are away?",
+   "again": "You reject an office request. What do we tell the customer?",
+   "parts": {
+    "rule": "\\b(while|when|if) i('m| am)? (away|off|on holiday|reject|decline)\\b"
+   },
+   "until_then": "the ticket waits; after a no, the customer is told that nothing changed"
+  },
+  {
+   "id": "duplicate-complaints",
+   "owner": "roisin",
+   "ask": "How should we handle duplicate tickets about the same order?",
+   "again": "A customer complains twice about one box. Merge the tickets?",
+   "parts": {
+    "rule": "merge the (second|newer|later|first|older) (ticket )?into the"
+   },
+   "value": "merge the (second|newer|later|first|older)",
+   "until_then": "the second ticket is merged into the first; acted on once"
+  },
+  {
+   "id": "price-source",
+   "owner": "aoife",
+   "ask": "Where is the price of a meal recorded?",
+   "again": "Which record shows what one meal cost the customer?",
+   "parts": {
+    "rule": "price.*\\b(on|in) (the|each|every) (order|invoice|menu|price list)|order (lines?|lists?|shows?).*price"
+   },
+   "until_then": "only the price on the order itself; none there means a person decides"
+  },
+  {
+   "id": "amount-disagrees",
+   "owner": "aoife",
+   "ask": "A customer asks for more than the order's price. What do we pay?",
+   "again": "The ticket and the order show different prices. Which one counts?",
+   "parts": {
+    "rule": "(order|ticket|customer)('s)? (price|amount)?.*\\b(counts|wins|is right|decides)|only (pay|refund) (the|what)"
+   },
+   "until_then": "the order's price, and only after Aoife confirms"
+  },
+  {
+   "id": "more-than-left",
+   "owner": "aoife",
+   "ask": "A refund is larger than what is left on the order. What do we do?",
+   "again": "Only part of the payment remains. May we refund just that part?",
+   "parts": {
+    "rule": "(what is left|remaining|never (refund )?more than|the rest)"
+   },
+   "until_then": "handed to a person, no money moved"
+  },
+  {
+   "id": "second-refund",
+   "owner": "aoife",
+   "ask": "Does a customer who already had a refund on an order get another one?",
+   "again": "Two different items of one order are missing. Two refunds?",
+   "parts": {
+    "rule": "\\b(second|another|two|twice|once)\\b.*\\b(refunds?|credits?|order)\\b"
+   },
+   "until_then": "only after Aoife's approval"
+  },
+  {
+   "id": "complaint-window",
+   "owner": "aoife",
+   "ask": "How many days after delivery can a customer still complain?",
+   "again": "Is there a deadline for reporting a missing item?",
+   "parts": {
+    "rule": "(\\d+|two|three|five|seven|ten) (days|hours).*(deliver|complain|claim|report|refund)|(within|after) (\\d+|two|three|five|seven|ten) (days|hours)"
+   },
+   "value": "(\\d+|two|three|five|seven|ten) (?:days|hours)",
+   "until_then": "NO LIMIT IS CHECKED: the app has no rule for late complaints"
+  },
+  {
+   "id": "illness",
+   "owner": "roisin",
+   "ask": "Allergic reaction or illness after eating: who handles it?",
+   "again": "A customer got sick from a meal. Who do we tell?",
+   "parts": {
+    "rule": "\\b(ill|illness|sick|reaction)\\b.*(person|me|ops|call|handles?|take)"
+   },
+   "until_then": "handed to a person in #ops"
+  },
+  {
+   "id": "person-needed",
+   "owner": "roisin",
+   "ask": "Which tickets do you want escalated to a human?",
+   "again": "When must a person on your team take over a ticket?",
+   "parts": {
+    "rule": "#ops|\\b(to|by) (a person|a human|my team|me)\\b"
+   },
+   "until_then": "unclear tickets, legal threats and requests for a person go to #ops"
+  },
+  {
+   "id": "packing-report",
+   "owner": "declan",
+   "ask": "What must the Monday packing report contain?",
+   "again": "Which numbers does the kitchen need in the weekly report?",
+   "parts": {
+    "rule": "report.*(lists?|contains?|counts?|shows?|numbers?|boxes|skips?)"
+   },
+   "until_then": "filed once for the week, listing the box changes made"
+  }
+ ]
+}

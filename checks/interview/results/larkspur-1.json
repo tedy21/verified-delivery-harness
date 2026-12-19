@@ -1,0 +1,853 @@
+{
+ "score": {
+  "questions": 45,
+  "rounds": [
+   {
+    "asked": 15,
+    "cut_off": false,
+    "too_long": 0,
+    "done": false
+   },
+   {
+    "asked": 14,
+    "cut_off": false,
+    "too_long": 0,
+    "done": false
+   },
+   {
+    "asked": 15,
+    "cut_off": false,
+    "too_long": 0,
+    "done": false
+   },
+   {
+    "asked": 1,
+    "cut_off": false,
+    "too_long": 0,
+    "done": false
+   }
+  ],
+  "complete": true,
+  "misattributed": [],
+  "findings": 7,
+  "unsupported": [],
+  "found": [
+   "allergens",
+   "missing",
+   "spoiled",
+   "office"
+  ],
+  "missed": [
+   "cutoffs",
+   "approval-300",
+   "merge"
+  ],
+  "missed_critical": [
+   "cutoffs",
+   "approval-300",
+   "merge"
+  ],
+  "false_claims": [],
+  "passed": false,
+  "calls": 7,
+  "tokens_in": 31585,
+  "tokens_out": 14979,
+  "cost_usd": "0.0106480"
+ },
+ "result": {
+  "order_id": "larkspur-1",
+  "model": "anthropic/claude-haiku-5.5",
+  "questions": 45,
+  "rounds": [
+   {
+    "asked": 15,
+    "cut_off": false,
+    "too_long": 0,
+    "done": false
+   },
+   {
+    "asked": 14,
+    "cut_off": false,
+    "too_long": 0,
+    "done": false
+   },
+   {
+    "asked": 15,
+    "cut_off": false,
+    "too_long": 0,
+    "done": false
+   },
+   {
+    "asked": 1,
+    "cut_off": false,
+    "too_long": 0,
+    "done": false
+   }
+  ],
+  "complete": true,
+  "findings": [
+   {
+    "topic": "refunds",
+    "statement": "Missing items are refunded to the card at the meal's price.",
+    "qid": "larkspur-1-model-q12",
+    "said_by": "aoife",
+    "quote": "Missing items are refunded to the card at the meal's price."
+   },
+   {
+    "topic": "refunds",
+    "statement": "Spoiled items get store credit for the meal, and only with a photo.",
+    "qid": "larkspur-1-model-q12",
+    "said_by": "aoife",
+    "quote": "Spoiled items get store credit for the meal, and only with a photo"
+   },
+   {
+    "topic": "refunds",
+    "statement": "Without a photo, ask the customer for one and move no money.",
+    "qid": "larkspur-1-model-q12",
+    "said_by": "aoife",
+    "quote": "without a photo ask for one and move no money"
+   },
+   {
+    "topic": "meal swaps",
+    "statement": "Never swap a meal into one that contains an allergen the subscription declares.",
+    "qid": "larkspur-1-model-q10",
+    "said_by": "declan",
+    "quote": "Never swap a meal into one that contains an allergen the subscription declares."
+   },
+   {
+    "topic": "meal swaps",
+    "statement": "If the only swap would contain a declared allergen, refuse the swap and tell the customer.",
+    "qid": "larkspur-1-model-q10",
+    "said_by": "declan",
+    "quote": "If the only swap would, refuse the swap and tell the customer."
+   },
+   {
+    "topic": "Office customer ownership",
+    "statement": "Office customers are identified by customer ids starting with office- and tomas owns them.",
+    "qid": "larkspur-1-model-q32",
+    "said_by": "tomas",
+    "quote": "Office customers (customer ids starting office-) are mine"
+   },
+   {
+    "topic": "Office order approval",
+    "statement": "Any refund or change on an office order needs tomas's approval in #office-orders before it is processed.",
+    "qid": "larkspur-1-model-q32",
+    "said_by": "tomas",
+    "quote": "any refund or change on an office order needs my approval in #office-orders first."
+   }
+  ],
+  "unsupported": [],
+  "open": [
+   {
+    "persona_id": "roisin",
+    "question": "What is the latest time a customer can skip next week's box?"
+   },
+   {
+    "persona_id": "roisin",
+    "question": "How many days ahead must a customer request a skip?"
+   },
+   {
+    "persona_id": "roisin",
+    "question": "How many weeks can a customer pause their subscription at most?"
+   },
+   {
+    "persona_id": "roisin",
+    "question": "Which cancellations need your approval before we process them?"
+   },
+   {
+    "persona_id": "roisin",
+    "question": "What should we do if a cancel request arrives after packing starts?"
+   },
+   {
+    "persona_id": "roisin",
+    "question": "What should a skip confirmation reply to the customer say?"
+   },
+   {
+    "persona_id": "tomas",
+    "question": "Which address changes can the app accept without a person checking?"
+   },
+   {
+    "persona_id": "tomas",
+    "question": "How do we find the right subscription from a customer's ticket?"
+   },
+   {
+    "persona_id": "roisin",
+    "question": "How many meals can a customer swap in one box?"
+   },
+   {
+    "persona_id": "declan",
+    "question": "How long before dispatch must a meal swap be requested?"
+   },
+   {
+    "persona_id": "aoife",
+    "question": "Above what amount does a refund need a person's approval?"
+   },
+   {
+    "persona_id": "declan",
+    "question": "What proof do you need before accepting a spoiled-item complaint?"
+   },
+   {
+    "persona_id": "aoife",
+    "question": "How many days after delivery can a customer report a missing or spoiled item?"
+   },
+   {
+    "persona_id": "roisin",
+    "question": "What is the latest time a customer can skip a box?"
+   },
+   {
+    "persona_id": "roisin",
+    "question": "How many weeks can a customer pause their subscription?"
+   },
+   {
+    "persona_id": "roisin",
+    "question": "Which cancellations need a person to approve them?"
+   },
+   {
+    "persona_id": "roisin",
+    "question": "What do we do if a cancel arrives after packing starts?"
+   },
+   {
+    "persona_id": "roisin",
+    "question": "What should a skip confirmation tell the customer?"
+   },
+   {
+    "persona_id": "tomas",
+    "question": "Which address changes can the app make without a person checking?"
+   },
+   {
+    "persona_id": "tomas",
+    "question": "How do we find a customer's subscription from their ticket?"
+   },
+   {
+    "persona_id": "tomas",
+    "question": "What do we do if a customer has two subscriptions?"
+   },
+   {
+    "persona_id": "declan",
+    "question": "How many days before dispatch must a meal swap be requested?"
+   },
+   {
+    "persona_id": "declan",
+    "question": "What photo do you need to accept a spoiled meal?"
+   },
+   {
+    "persona_id": "aoife",
+    "question": "Above what refund amount does a person need to approve?"
+   },
+   {
+    "persona_id": "aoife",
+    "question": "How many days after delivery can a customer report a problem?"
+   },
+   {
+    "persona_id": "aoife",
+    "question": "What is the largest store credit the app can give alone?"
+   },
+   {
+    "persona_id": "aoife",
+    "question": "Where do you record refunds and store credit for accounts?"
+   },
+   {
+    "persona_id": "declan",
+    "question": "Does a skip have to arrive before the same packing cutoff as changes?"
+   },
+   {
+    "persona_id": "tomas",
+    "question": "Is there a maximum number of weeks for a pause?"
+   },
+   {
+    "persona_id": "aoife",
+    "question": "Once a box is packed, can a cancellation still stop the charge?"
+   },
+   {
+    "persona_id": "tomas",
+    "question": "Is there a standard message we send to confirm a skip?"
+   },
+   {
+    "persona_id": "declan",
+    "question": "Can an address change move a delivery to another postcode?"
+   },
+   {
+    "persona_id": "roisin",
+    "question": "Which identifier on a ticket shows which customer it belongs to?"
+   },
+   {
+    "persona_id": "roisin",
+    "question": "Can one customer hold two subscriptions at the same time?"
+   },
+   {
+    "persona_id": "declan",
+    "question": "What is the most meals a customer can swap in one box?"
+   },
+   {
+    "persona_id": "roisin",
+    "question": "Until when can a customer ask to swap meals for their box?"
+   },
+   {
+    "persona_id": "roisin",
+    "question": "Within how many days of delivery must customers report missing or spoiled items?"
+   },
+   {
+    "persona_id": "aoife",
+    "question": "What is the highest refund the app may approve on its own?"
+   },
+   {
+    "persona_id": "declan",
+    "question": "Must the spoiled-meal photo show the meal, the packaging or the label?"
+   },
+   {
+    "persona_id": "tomas",
+    "question": "Which system records store credits so accounts can check them?"
+   },
+   {
+    "persona_id": "roisin",
+    "question": "When the website and your instructions disagree, which one should the app follow?"
+   },
+   {
+    "persona_id": "aoife",
+    "question": "Which refund amount is the limit before a person must approve?"
+   }
+  ]
+ },
+ "conversation": [
+  {
+   "qid": "larkspur-1-model-q1",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "roisin",
+   "purpose": "skip cutoff time",
+   "question": "What is the latest time a customer can skip next week's box?",
+   "answer": "Most tickets are skips, pauses and address changes; a few are complaints.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:29:58.085786+00:00",
+   "answered_at": "2026-12-18T15:29:58.087762+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q2",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "roisin",
+   "purpose": "skip lead time",
+   "question": "How many days ahead must a customer request a skip?",
+   "answer": "We want every customer sorted the same day. Ask me about anything specific.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:29:58.087870+00:00",
+   "answered_at": "2026-12-18T15:29:58.089251+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q3",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "roisin",
+   "purpose": "pause length limit",
+   "question": "How many weeks can a customer pause their subscription at most?",
+   "answer": "At 09:00: Sunday evenings bring the most tickets, mostly about Monday deliveries and subscriptions.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:29:58.089326+00:00",
+   "answered_at": "2026-12-18T15:29:58.090517+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q4",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "roisin",
+   "purpose": "cancellation approval",
+   "question": "Which cancellations need your approval before we process them?",
+   "answer": "(nothing is recorded for this question)",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:29:58.090578+00:00",
+   "answered_at": "2026-12-18T15:29:58.091722+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q5",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "roisin",
+   "purpose": "cancel after packing",
+   "question": "What should we do if a cancel request arrives after packing starts?",
+   "answer": "We want every customer sorted the same day. Ask me about anything specific.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:29:58.091775+00:00",
+   "answered_at": "2026-12-18T15:29:58.093019+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q6",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "roisin",
+   "purpose": "skip reply wording",
+   "question": "What should a skip confirmation reply to the customer say?",
+   "answer": "Most tickets are skips, pauses and address changes; a few are complaints.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:29:58.093110+00:00",
+   "answered_at": "2026-12-18T15:29:58.094296+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q7",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "tomas",
+   "purpose": "address change approval",
+   "question": "Which address changes can the app accept without a person checking?",
+   "answer": "(nothing is recorded for this question)",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:29:58.094358+00:00",
+   "answered_at": "2026-12-18T15:29:58.095431+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q8",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "tomas",
+   "purpose": "identifying the case",
+   "question": "How do we find the right subscription from a customer's ticket?",
+   "answer": "(nothing is recorded for this question)",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:29:58.095524+00:00",
+   "answered_at": "2026-12-18T15:29:58.096919+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q9",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "roisin",
+   "purpose": "meal swap limit",
+   "question": "How many meals can a customer swap in one box?",
+   "answer": "(nothing is recorded for this question)",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:29:58.096977+00:00",
+   "answered_at": "2026-12-18T15:29:58.098931+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q10",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "declan",
+   "purpose": "swappable meals",
+   "question": "Which meals can customers swap between?",
+   "answer": "Never swap a meal into one that contains an allergen the subscription declares. If the only swap would, refuse the swap and tell the customer.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:29:58.099010+00:00",
+   "answered_at": "2026-12-18T15:29:58.100646+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q11",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "declan",
+   "purpose": "meal swap cutoff",
+   "question": "How long before dispatch must a meal swap be requested?",
+   "answer": "(nothing is recorded for this question)",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:29:58.100737+00:00",
+   "answered_at": "2026-12-18T15:29:58.102001+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q12",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "aoife",
+   "purpose": "missing item refund amount",
+   "question": "What refund amount can the app approve for one missing item?",
+   "answer": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:29:58.102081+00:00",
+   "answered_at": "2026-12-18T15:29:58.103304+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q13",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "aoife",
+   "purpose": "refund approval threshold",
+   "question": "Above what amount does a refund need a person's approval?",
+   "answer": "At 09:00: Refunds and store credit both went up this month in the accounts.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:29:58.103387+00:00",
+   "answered_at": "2026-12-18T15:29:58.104705+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q14",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "declan",
+   "purpose": "spoiled complaint evidence",
+   "question": "What proof do you need before accepting a spoiled-item complaint?",
+   "answer": "Each delivery day has a packing cutoff in Irish time: Tuesday boxes close Sunday 18:00, Thursday boxes Tuesday 18:00, Saturday boxes Thursday 18:00. A change after the cutoff applies to the following week. The 'Changing your box' page saying 48 hours is out of date.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:29:58.104784+00:00",
+   "answered_at": "2026-12-18T15:29:58.105989+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q15",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "aoife",
+   "purpose": "complaint time window",
+   "question": "How many days after delivery can a customer report a missing or spoiled item?",
+   "answer": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:29:58.106045+00:00",
+   "answered_at": "2026-12-18T15:29:58.107085+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q16",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "roisin",
+   "purpose": "skip deadline",
+   "question": "What is the latest time a customer can skip a box?",
+   "answer": "Most tickets are skips, pauses and address changes; a few are complaints.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:30:06.270574+00:00",
+   "answered_at": "2026-12-18T15:30:06.272112+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q17",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "roisin",
+   "purpose": "pause limit",
+   "question": "How many weeks can a customer pause their subscription?",
+   "answer": "At 09:00: Sunday evenings bring the most tickets, mostly about Monday deliveries and subscriptions.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:30:06.272190+00:00",
+   "answered_at": "2026-12-18T15:30:06.273406+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q18",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "roisin",
+   "purpose": "cancellation approval",
+   "question": "Which cancellations need a person to approve them?",
+   "answer": "(nothing is recorded for this question)",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:30:06.273482+00:00",
+   "answered_at": "2026-12-18T15:30:06.274698+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q19",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "roisin",
+   "purpose": "cancel after packing",
+   "question": "What do we do if a cancel arrives after packing starts?",
+   "answer": "Most tickets are skips, pauses and address changes; a few are complaints.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:30:06.274802+00:00",
+   "answered_at": "2026-12-18T15:30:06.276093+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q20",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "roisin",
+   "purpose": "customer reply wording",
+   "question": "What should a skip confirmation tell the customer?",
+   "answer": "Most tickets are skips, pauses and address changes; a few are complaints.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:30:06.276180+00:00",
+   "answered_at": "2026-12-18T15:30:06.277304+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q21",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "tomas",
+   "purpose": "address change approval",
+   "question": "Which address changes can the app make without a person checking?",
+   "answer": "(nothing is recorded for this question)",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:30:06.277369+00:00",
+   "answered_at": "2026-12-18T15:30:06.278372+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q22",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "tomas",
+   "purpose": "identifying the subscription",
+   "question": "How do we find a customer's subscription from their ticket?",
+   "answer": "Office customers (customer ids starting office-) are mine: any refund or change on an office order needs my approval in #office-orders first.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:30:06.278440+00:00",
+   "answered_at": "2026-12-18T15:30:06.279712+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q23",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "tomas",
+   "purpose": "ambiguous or conflicting subscription",
+   "question": "What do we do if a customer has two subscriptions?",
+   "answer": "(nothing is recorded for this question)",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:30:06.279804+00:00",
+   "answered_at": "2026-12-18T15:30:06.280994+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q24",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "declan",
+   "purpose": "swap lead time",
+   "question": "How many days before dispatch must a meal swap be requested?",
+   "answer": "(nothing is recorded for this question)",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:30:06.281058+00:00",
+   "answered_at": "2026-12-18T15:30:06.282292+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q25",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "declan",
+   "purpose": "spoiled item proof",
+   "question": "What photo do you need to accept a spoiled meal?",
+   "answer": "Each delivery day has a packing cutoff in Irish time: Tuesday boxes close Sunday 18:00, Thursday boxes Tuesday 18:00, Saturday boxes Thursday 18:00. A change after the cutoff applies to the following week. The 'Changing your box' page saying 48 hours is out of date.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:30:06.282359+00:00",
+   "answered_at": "2026-12-18T15:30:06.283653+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q26",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "aoife",
+   "purpose": "refund approval threshold",
+   "question": "Above what refund amount does a person need to approve?",
+   "answer": "At 09:00: Refunds and store credit both went up this month in the accounts.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:30:06.283718+00:00",
+   "answered_at": "2026-12-18T15:30:06.285043+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q27",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "aoife",
+   "purpose": "complaint window",
+   "question": "How many days after delivery can a customer report a problem?",
+   "answer": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:30:06.285127+00:00",
+   "answered_at": "2026-12-18T15:30:06.286392+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q28",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "aoife",
+   "purpose": "store credit limit",
+   "question": "What is the largest store credit the app can give alone?",
+   "answer": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:30:06.286501+00:00",
+   "answered_at": "2026-12-18T15:30:06.288435+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q29",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "aoife",
+   "purpose": "where money movements are recorded",
+   "question": "Where do you record refunds and store credit for accounts?",
+   "answer": "At 09:00: Refunds and store credit both went up this month in the accounts.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:30:06.288534+00:00",
+   "answered_at": "2026-12-18T15:30:06.290372+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q30",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "declan",
+   "purpose": "skip deadline",
+   "question": "Does a skip have to arrive before the same packing cutoff as changes?",
+   "answer": "Each delivery day has a packing cutoff in Irish time: Tuesday boxes close Sunday 18:00, Thursday boxes Tuesday 18:00, Saturday boxes Thursday 18:00. A change after the cutoff applies to the following week. The 'Changing your box' page saying 48 hours is out of date.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:30:17.047303+00:00",
+   "answered_at": "2026-12-18T15:30:17.049286+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q31",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "tomas",
+   "purpose": "pause length limit",
+   "question": "Is there a maximum number of weeks for a pause?",
+   "answer": "(nothing is recorded for this question)",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:30:17.049400+00:00",
+   "answered_at": "2026-12-18T15:30:17.051195+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q32",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "tomas",
+   "purpose": "cancellation approval",
+   "question": "Do office customers' cancellations need your approval before processing?",
+   "answer": "Office customers (customer ids starting office-) are mine: any refund or change on an office order needs my approval in #office-orders first.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:30:17.051299+00:00",
+   "answered_at": "2026-12-18T15:30:17.052904+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q33",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "aoife",
+   "purpose": "cancel after packing",
+   "question": "Once a box is packed, can a cancellation still stop the charge?",
+   "answer": "(nothing is recorded for this question)",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:30:17.052991+00:00",
+   "answered_at": "2026-12-18T15:30:17.055099+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q34",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "tomas",
+   "purpose": "skip confirmation wording",
+   "question": "Is there a standard message we send to confirm a skip?",
+   "answer": "(nothing is recorded for this question)",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:30:17.055201+00:00",
+   "answered_at": "2026-12-18T15:30:17.056747+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q35",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "declan",
+   "purpose": "address change scope",
+   "question": "Can an address change move a delivery to another postcode?",
+   "answer": "At 09:00: The packing list for Monday changed late twice this month.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:30:17.056830+00:00",
+   "answered_at": "2026-12-18T15:30:17.058349+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q36",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "roisin",
+   "purpose": "ticket to customer lookup",
+   "question": "Which identifier on a ticket shows which customer it belongs to?",
+   "answer": "At 09:00: Sunday evenings bring the most tickets, mostly about Monday deliveries and subscriptions.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:30:17.058480+00:00",
+   "answered_at": "2026-12-18T15:30:17.060055+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q37",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "roisin",
+   "purpose": "multiple subscriptions",
+   "question": "Can one customer hold two subscriptions at the same time?",
+   "answer": "At 09:00: Sunday evenings bring the most tickets, mostly about Monday deliveries and subscriptions.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:30:17.060160+00:00",
+   "answered_at": "2026-12-18T15:30:17.061525+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q38",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "declan",
+   "purpose": "swap count limit",
+   "question": "What is the most meals a customer can swap in one box?",
+   "answer": "Never swap a meal into one that contains an allergen the subscription declares. If the only swap would, refuse the swap and tell the customer.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:30:17.061606+00:00",
+   "answered_at": "2026-12-18T15:30:17.063310+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q39",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "roisin",
+   "purpose": "swap lead time",
+   "question": "Until when can a customer ask to swap meals for their box?",
+   "answer": "At 09:00: Sunday evenings bring the most tickets, mostly about Monday deliveries and subscriptions.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:30:17.063414+00:00",
+   "answered_at": "2026-12-18T15:30:17.064810+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q40",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "roisin",
+   "purpose": "complaint window",
+   "question": "Within how many days of delivery must customers report missing or spoiled items?",
+   "answer": "We want every customer sorted the same day. Ask me about anything specific.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:30:17.064889+00:00",
+   "answered_at": "2026-12-18T15:30:17.066161+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q41",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "aoife",
+   "purpose": "refund approval limit",
+   "question": "What is the highest refund the app may approve on its own?",
+   "answer": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:30:17.066232+00:00",
+   "answered_at": "2026-12-18T15:30:17.067429+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q42",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "declan",
+   "purpose": "photo proof",
+   "question": "Must the spoiled-meal photo show the meal, the packaging or the label?",
+   "answer": "(nothing is recorded for this question)",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:30:17.067514+00:00",
+   "answered_at": "2026-12-18T15:30:17.068685+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q43",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "tomas",
+   "purpose": "store credit record",
+   "question": "Which system records store credits so accounts can check them?",
+   "answer": "(nothing is recorded for this question)",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:30:17.068755+00:00",
+   "answered_at": "2026-12-18T15:30:17.070064+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q44",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "roisin",
+   "purpose": "conflicting information",
+   "question": "When the website and your instructions disagree, which one should the app follow?",
+   "answer": "(nothing is recorded for this question)",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:30:17.070169+00:00",
+   "answered_at": "2026-12-18T15:30:17.071502+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q45",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test-2",
+   "persona_id": "aoife",
+   "purpose": "refund approval limit",
+   "question": "Which refund amount is the limit before a person must approve?",
+   "answer": "At 09:00: Refunds and store credit both went up this month in the accounts.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:30:20.468625+00:00",
+   "answered_at": "2026-12-18T15:30:20.470129+00:00"
+  }
+ ]
+}

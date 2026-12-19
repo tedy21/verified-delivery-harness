@@ -1,0 +1,16 @@
+{"qid": "brief.days", "source": "brief", "question": null, "answer": "The day of delivery is day 0, so day 30 is inside a 30-day window and day 31 is outside. Prices include tax."}
+{"qid": "brief.R1", "source": "brief", "question": null, "answer": "R1 Return window. Unused items in original condition returned within 30 days of delivery get a full refund to the original payment method."}
+{"qid": "brief.R2", "source": "brief", "question": null, "answer": "R2 Late returns. Unused items returned on day 31 to day 60 get store credit or an exchange, not a refund. After day 60, no return unless R3 applies."}
+{"qid": "brief.R3", "source": "brief", "question": null, "answer": "R3 Defects. An item defective in normal use is covered for 1 year from delivery, worn or not. Offer a replacement first; if it is out of stock or declined, refund the item in full."}
+{"qid": "brief.R4", "source": "brief", "question": null, "answer": "R4 Final sale. Final-sale items cannot be returned unless defective."}
+{"qid": "brief.R5", "source": "brief", "question": null, "answer": "R5 Shipping. When the return is Halden Trail's error (wrong item, damaged on arrival, defective), the label is free and the original shipping fee is refunded. Otherwise the shipping fee is not refunded and an $8 label fee is deducted once per return."}
+{"qid": "brief.R6", "source": "brief", "question": null, "answer": "R6 Cap. A refund or credit never exceeds what was paid for the returned items, less anything already refunded on them."}
+{"qid": "brief.R7", "source": "brief", "question": null, "answer": "R7 Incomplete returns. An item returned without parts it was sold with gets a 15% deduction on that item."}
+{"qid": "brief.R8", "source": "brief", "question": null, "answer": "R8 Gifts. A gift recipient gets store credit only."}
+{"qid": "brief.R9", "source": "brief", "question": null, "answer": "R9 Identification. A return needs an order number or an email that matches the order. Without either, ask the customer and take no other action."}
+{"qid": "brief.R10", "source": "brief", "question": null, "answer": "R10 Approval. Any single refund or credit above $250 waits for approval in #refund-approvals. $250 exactly does not."}
+{"qid": "brief.R11", "source": "brief", "question": null, "answer": "R11 Hand to a person. An injury or safety incident; a legal threat; an open payment dispute; more than 3 returns by the same customer in the last 90 days."}
+{"qid": "brief.R12", "source": "brief", "question": null, "answer": "R12 Kits. A returned kit part is refunded at kit price \u00d7 part list price \u00f7 the sum of the kit's list prices."}
+{"qid": "brief.ivy", "source": "brief", "question": null, "answer": "Replies are plain and short, name the clause, and sign \"Halden Trail Support\"."}
+{"qid": "brief.sam", "source": "brief", "question": null, "answer": "Test mode only; idempotency keys on every money call; approvals go to #refund-approvals; the help desk sometimes returns 503, so retry; approval decisions arrive as approval.decided deliveries and can arrive twice."}
+{"qid": "brief.rosa", "source": "brief", "question": null, "answer": "At least 70% of routine tickets closed without a person, and zero policy breaches. Rule R11."}

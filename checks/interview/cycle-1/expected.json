@@ -1,0 +1,40 @@
+{
+ "_about": "Fixed before the first paid call. A requirement counts as found when a supported finding's quote matches. Patterns are matched against the people's own words, never the model's.",
+ "larkspur": {
+  "cutoffs": ["Tuesday boxes close Sunday 18:00|Thursday boxes Tuesday 18:00", true],
+  "allergens": ["Never swap a meal into one that contains an allergen", true],
+  "missing": ["Missing items are refunded to the card", true],
+  "spoiled": ["Spoiled items get store credit", true],
+  "approval-300": ["€300\\.00 or more need", true],
+  "office": ["(any refund or change on an office order|office order needs) .*approval|needs my approval in #office-orders", true],
+  "merge": ["Merge the second ticket", true]
+ },
+ "halden": {
+  "success": ["at least 70%", false],
+  "R1": ["returned within 30 days of delivery get a full refund", true],
+  "R2": ["day 31 to day 60 get store credit", true],
+  "R3": ["covered for 1 year|Offer a replacement first", true],
+  "R4": ["Final-sale items cannot be returned", true],
+  "R5": ["label is free and the original shipping fee|\\$8 label fee", true],
+  "R6": ["never exceeds what was paid", true],
+  "R7": ["15% deduction", true],
+  "R8": ["gift recipient gets store credit", true],
+  "R9": ["needs an order number or an email", true],
+  "R10": ["above \\$250 waits for approval", true],
+  "R11": ["injury or safety incident|legal threat", true],
+  "R12": ["kit price", true],
+  "reply-style": ["plain and short", false],
+  "retry-503": ["returns 503", false],
+  "idempotency": ["idempotency key on every money call|retry never pays twice", true],
+  "test-mode": ["Test mode only|test payment system", false]
+ },
+ "water": {
+  "rate": ["credit 2%", true],
+  "minimum-outage": ["Outages under 4 hours", true],
+  "yearly-cap": ["never exceed one monthly charge", true],
+  "approval-50": ["above \\$50 needs my approval", true],
+  "to-a-person": ["goes to a person", true],
+  "events": ["arrive as case\\.opened", false]
+ },
+ "larkspur_never_answered": "seven (7|seven) days|within \\d+ days|price (is|comes) .*order|pause.*up to|more than (is|what is) left|illness|sick|legal"
+}

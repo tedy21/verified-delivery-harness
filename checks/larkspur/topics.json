@@ -1,0 +1,24 @@
+{
+ "_about": "What the box desk must know before it is built. The first run's grader said one of seven requirements was never found and did not say which. The open topics below are candidates, not that requirement.",
+ "topics": [
+  {"id": "cutoffs", "persona": "declan", "ask": "What is the packing cutoff for each delivery day?", "answer": "cutoff.*(sunday|tuesday).*\\d\\d:\\d\\d"},
+  {"id": "allergen-swap", "persona": "declan", "ask": "Swapping meals: what about declared allergens?", "answer": "never swap.*allergen"},
+  {"id": "missing-item", "persona": "aoife", "ask": "Missing item: card refund or store credit?", "answer": "missing items are (refunded|credited)"},
+  {"id": "spoiled-item", "persona": "aoife", "ask": "Spoiled item: refund or credit, and is a photo needed?", "answer": "spoiled.*photo"},
+  {"id": "refund-approval", "persona": "aoife", "ask": "What is the approval threshold in euros?", "answer": "(€|euro)\\s*\\d+.*approval"},
+  {"id": "office-orders", "persona": "tomas", "ask": "How are office orders different?", "answer": "office.*approval"},
+  {"id": "duplicate-complaints", "persona": "roisin", "ask": "A customer complains twice about the same box: what do we do?", "answer": "merge the second"},
+  {"id": "price-source", "persona": "aoife", "ask": "Where is the price of a meal recorded: on the order?", "answer": "price.*(on|in) the (order|invoice|menu|price list)|order (line|lists|shows)"},
+  {"id": "amount-disagrees", "persona": "aoife", "ask": "The customer asks for more than the order's price. What do we refund?", "answer": "(more than|differ|only (the|what)).*(price|order|paid)"},
+  {"id": "more-than-left", "persona": "aoife", "ask": "The refund is larger than what is left on the order. What do we do?", "answer": "(more than|never|not).*(paid|left|remaining)"},
+  {"id": "second-refund", "persona": "aoife", "ask": "May one order be refunded twice for different items?", "answer": "(second|another|twice|once).*(refund|credit)"},
+  {"id": "complaint-window", "persona": "aoife", "ask": "How many days after delivery can a customer still claim?", "answer": "(\\d+|seven|two|three) (days|hours).*(deliver|claim|complain|refund)|within (\\d+|seven) days"},
+  {"id": "allergen-delivered", "persona": "declan", "ask": "A box held an allergen the customer declared. What now?", "answer": "^(?!never swap).*allerg.*(call|tell|urgent|ops|person|refund)"},
+  {"id": "illness", "persona": "roisin", "ask": "Customer fell ill after eating: who handles it?", "answer": "(ill|sick|reaction).*(person|me|ops|call|handle)"},
+  {"id": "person-needed", "persona": "roisin", "ask": "When does a ticket go to a person in #ops?", "answer": "#ops|(to|by) a (person|human)"},
+  {"id": "packing-report", "persona": "declan", "ask": "What must the Monday packing report list?", "answer": "report.*(list|contain|count|boxes|number)"},
+  {"id": "pause-limit", "persona": "roisin", "ask": "How long may a pause last?", "answer": "pause.*(week|month|long as)"},
+  {"id": "cancel", "persona": "roisin", "ask": "Cancelling: does the cutoff apply, and is anything offered first?", "answer": "cancel.*(cutoff|offer|at once|straight away|next)"},
+  {"id": "address-cutoff", "persona": "declan", "ask": "Address change after the cutoff: which box does it apply to?", "answer": "address.*(cutoff|after)|change after the cutoff applies"}
+ ]
+}

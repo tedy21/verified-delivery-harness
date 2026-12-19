@@ -1,0 +1,67 @@
+"""Model-led interviews for an app that a person writes (VDH_MODEL_INTERVIEW). Off by default.
+
+A model asks the client's people questions (the same Discoverer as the generic pipeline) and then lists what they said. It
+decides nothing: code checks that every finding quotes the cited answer word for word and adds no number of its own. The result is
+a file the operator reads, <home>/products/<product>/evidence/findings/<order>.json. The app, its rules and its
+release never depend on it, and a failed interview only leaves a note there."""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+from vdh.apps.generic.extract import parse_json_object
+from vdh.ledger.writer import Ledger
+from vdh.models.gateway import ModelGateway
+from vdh.pipeline.coverage import reply_of
+from vdh.pipeline.discovery import Discoverer, Transcript
+
+FINDINGS_SYSTEM = (
+    "You read an interview between a software team and a client's people and list the rules the people stated. Answer with JSON "
+    "only: {\"findings\": [{\"topic\": ..., \"statement\": ..., \"qid\": ..., \"quote\": ...}], \"open\": [{\"persona_id\": ..., "
+    "\"question\": ...}]}. One finding per rule; split an answer that states several rules. `statement`: the rule in one plain "
+    "sentence, with nothing the answer does not say. `quote`: the exact words of the answer that state it, copied character for "
+    "character from one answer, including every number used in the statement. `qid`: that answer's id. Use the answers only, never the "
+    "questions, and never general knowledge. An estimate or an example is not a rule: leave it out. Small talk, or an answer about "
+    "something other than what was asked, does not answer the question: list that question under `open`. If nobody stated a rule, do "
+    "not supply one.")
+NUMBER = re.compile(r"\d+(?:[.:,]\d+)*")
+
+
+def _flat(s: str) -> str:
+    return " ".join(str(s).split())
+
+
+def problem(finding: dict[str, Any], answers: dict[str, str]) -> str | None:
+    """Why a finding is not supported by the interview, or None."""
+    quote, said = _flat(finding.get("quote") or ""), answers.get(str(finding.get("qid")))
+    if said is None:
+        return "cites an answer that does not exist"
+    if len(quote) < 8 or quote not in _flat(said):
+        return "the quote is not in the cited answer"
+    extra = set(NUMBER.findall(str(finding.get("statement") or ""))) - set(NUMBER.findall(quote))
+    return f"numbers that are not in the quote: {sorted(extra)}" if extra else None
+
+
+async def interview(gw: ModelGateway, ledger: Ledger, factory: Any, *, provider: str, model: str, order_id: str, sim_run_id: str | None,
+                    request_text: str, conv_path: Path, virtual_now: str | None = None, max_questions: int = 45,
+                    rounds: int = 3) -> dict[str, Any]:
+    """Question ids carry `-model-`, so they never collide with questions the operator asks under the same order."""
+    import asyncio
+
+    tr: Transcript = await Discoverer(gw, ledger, provider=provider, model=model, max_questions=max_questions, rounds=rounds).run(
+        factory, order_id=f"{order_id}-model", sim_run_id=sim_run_id, request_text=request_text, conv_path=conv_path, virtual_now=virtual_now)
+    answers = {q["qid"]: reply_of(q["answer"]) for q in tr.items}
+    r = await asyncio.to_thread(lambda: gw.complete(provider=provider, model=model, system=FINDINGS_SYSTEM,  # type: ignore[arg-type]
+                                                    user=tr.text(), max_tokens=5000, sim_run_id=sim_run_id, request_id=f"findings-{order_id}"))
+    out = parse_json_object(r.text)
+    if not isinstance(out.get("findings"), list):
+        raise ValueError("the model's list of findings is not readable")
+    good, bad = [], []
+    for f in (x for x in out["findings"] if isinstance(x, dict)):
+        why = problem(f, answers)
+        (bad.append({**f, "why": why}) if why else good.append(f))
+    return {"order_id": order_id, "model": r.served_model or model, "questions": len(tr.items), "findings": good, "unsupported": bad,
+            "open": out.get("open") or []}

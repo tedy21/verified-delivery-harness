@@ -22,6 +22,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from vdh.mold.program import Program
+
 SCHEMA_VERSION = "mold.v1"
 _ID = re.compile(r"^[A-Za-z][A-Za-z0-9_.-]{0,63}$")
 
@@ -181,6 +183,9 @@ class Mold(Strict):
     rounding: Rounding | None = None
     success: list[Success] = Field(default_factory=list)
     open_questions: list[str] = Field(default_factory=list)  # gaps we would ask the client to confirm
+    # The generic decision program (Option A). None for the hand-written Halden reference app; left out of
+    # serialisation when None so earlier molds keep their hashes.
+    program: Program | None = None
 
     model_config = ConfigDict(extra="forbid", frozen=True, populate_by_name=True)
 

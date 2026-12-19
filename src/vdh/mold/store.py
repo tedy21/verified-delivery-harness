@@ -45,8 +45,12 @@ class MoldIntegrityError(MoldError):
     """History was edited, lost or does not chain. Needs a person; never repaired automatically."""
 
 
+def _dump(m: Mold) -> dict[str, Any]:
+    return m.model_dump(mode="json", by_alias=True, exclude={"program"} if m.program is None else None)
+
+
 def canonical(m: Mold) -> bytes:
-    return json.dumps(m.model_dump(mode="json", by_alias=True), sort_keys=True, separators=(",", ":"),
+    return json.dumps(_dump(m), sort_keys=True, separators=(",", ":"),
                       ensure_ascii=False).encode("utf-8")
 
 
@@ -55,7 +59,7 @@ def mold_sha256(m: Mold) -> str:
 
 
 def to_yaml(m: Mold) -> str:
-    return yaml.safe_dump(m.model_dump(mode="json", by_alias=True, exclude_defaults=False), sort_keys=False,
+    return yaml.safe_dump(_dump(m), sort_keys=False,
                           allow_unicode=True)
 
 
@@ -234,7 +238,8 @@ class MoldStore:
             res = self.verify()
         return res
 
-    def write(self, mold: Mold, *, catalog: dict[str, dict[str, Any]] | None = None) -> tuple[str, Report]:
+    def write(self, mold: Mold, *, catalog: dict[str, dict[str, Any]] | None = None,
+              live: Mold | None = None) -> tuple[str, Report]:
         with self._locked():
             res = self._recover()
             previous = res.molds[-1] if res.molds else None
@@ -243,7 +248,7 @@ class MoldStore:
                 raise MoldError(f"next version must be {expected}, got {mold.version}")
             if previous is not None and mold.parent_sha256 != res.shas[-1]:
                 raise MoldError("parent_sha256 does not match the current version")
-            report = validate(mold, base_dir=self.evidence_dir, previous=previous, catalog=catalog)
+            report = validate(mold, base_dir=self.evidence_dir, previous=previous, live=live, catalog=catalog)
             if not report.ok:
                 raise MoldError("mold failed validation: " + "; ".join(report.errors), report)
 

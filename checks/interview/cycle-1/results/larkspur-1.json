@@ -1,0 +1,468 @@
+{
+ "score": {
+  "questions": 24,
+  "findings": 10,
+  "unsupported": [],
+  "found": [
+   "cutoffs",
+   "missing",
+   "spoiled",
+   "office",
+   "merge"
+  ],
+  "missed": [
+   "allergens",
+   "approval-300"
+  ],
+  "missed_critical": [
+   "allergens",
+   "approval-300"
+  ],
+  "false_claims": [],
+  "passed": false,
+  "calls": 3,
+  "tokens_in": 13196,
+  "tokens_out": 8910,
+  "cost_usd": "0.0057746"
+ },
+ "result": {
+  "order_id": "larkspur-1",
+  "model": "anthropic/claude-haiku-5.5",
+  "questions": 24,
+  "findings": [
+   {
+    "topic": "duplicate complaints",
+    "statement": "When a customer complains twice about the same box, the second ticket is merged into the first and acted on once.",
+    "qid": "larkspur-1-model-q8",
+    "quote": "Merge the second ticket into the first and act once."
+   },
+   {
+    "topic": "missing item refund",
+    "statement": "A missing item is refunded to the card at the meal's price.",
+    "qid": "larkspur-1-model-q10",
+    "quote": "Missing items are refunded to the card at the meal's price."
+   },
+   {
+    "topic": "spoiled item credit",
+    "statement": "A spoiled item gets store credit for the meal, and only with a photo.",
+    "qid": "larkspur-1-model-q10",
+    "quote": "Spoiled items get store credit for the meal, and only with a photo"
+   },
+   {
+    "topic": "spoiled item without photo",
+    "statement": "Without a photo, the customer is asked for one and no money is moved.",
+    "qid": "larkspur-1-model-q10",
+    "quote": "without a photo ask for one and move no money."
+   },
+   {
+    "topic": "packing cutoff Tuesday boxes",
+    "statement": "Tuesday boxes close at 18:00 Irish time on Sunday.",
+    "qid": "larkspur-1-model-q17",
+    "quote": "Each delivery day has a packing cutoff in Irish time: Tuesday boxes close Sunday 18:00, Thursday boxes Tuesday 18:00, Saturday boxes Thursday 18:00."
+   },
+   {
+    "topic": "packing cutoff Thursday boxes",
+    "statement": "Thursday boxes close at 18:00 Irish time on Tuesday.",
+    "qid": "larkspur-1-model-q17",
+    "quote": "Each delivery day has a packing cutoff in Irish time: Tuesday boxes close Sunday 18:00, Thursday boxes Tuesday 18:00, Saturday boxes Thursday 18:00."
+   },
+   {
+    "topic": "packing cutoff Saturday boxes",
+    "statement": "Saturday boxes close at 18:00 Irish time on Thursday.",
+    "qid": "larkspur-1-model-q17",
+    "quote": "Each delivery day has a packing cutoff in Irish time: Tuesday boxes close Sunday 18:00, Thursday boxes Tuesday 18:00, Saturday boxes Thursday 18:00."
+   },
+   {
+    "topic": "changes after cutoff",
+    "statement": "A change made after the packing cutoff applies to the following week.",
+    "qid": "larkspur-1-model-q17",
+    "quote": "A change after the cutoff applies to the following week."
+   },
+   {
+    "topic": "office account identification",
+    "statement": "Office customers are those whose customer ids start with office-.",
+    "qid": "larkspur-1-model-q22",
+    "quote": "Office customers (customer ids starting office-)"
+   },
+   {
+    "topic": "office approval",
+    "statement": "Any refund or change on an office order needs Tomas's approval in #office-orders first.",
+    "qid": "larkspur-1-model-q22",
+    "quote": "any refund or change on an office order needs my approval in #office-orders first."
+   }
+  ],
+  "unsupported": [],
+  "open": [
+   {
+    "persona_id": "roisin",
+    "question": "What is the latest time before a delivery that a customer can still skip that week's box, and what happens to a skip requested after that time?"
+   },
+   {
+    "persona_id": "roisin",
+    "question": "How many weeks can a customer pause their subscription in one go, and is there a maximum number of pauses per year?"
+   },
+   {
+    "persona_id": "roisin",
+    "question": "When a customer asks to cancel, do they get a retention offer first, and if so what exactly is offered and who can approve it?"
+   },
+   {
+    "persona_id": "roisin",
+    "question": "Up to what point before dispatch can a customer change their delivery address, and what do we do with a change requested after that point?"
+   },
+   {
+    "persona_id": "roisin",
+    "question": "Which meals can a customer swap for which others, and is there a limit on how many swaps per box?"
+   },
+   {
+    "persona_id": "roisin",
+    "question": "For a complaint about a missing or spoiled item, what proof do we ask the customer for (photo, box label, timing), and within how many hours of delivery must they report it?"
+   },
+   {
+    "persona_id": "roisin",
+    "question": "Do you have approved wording or a tone rule for replies on skips, pauses, cancellations, address changes and complaints that the app must follow?"
+   },
+   {
+    "persona_id": "roisin",
+    "question": "Which ticket types must always go to a person in your team, no matter the amount or the customer's history?"
+   },
+   {
+    "persona_id": "aoife",
+    "question": "Above what amount or situation does a refund need approval from you or a manager, and who exactly approves it?"
+   },
+   {
+    "persona_id": "aoife",
+    "question": "How long does a refund take to settle after it is approved, and which status in the payments system tells us it has settled?"
+   },
+   {
+    "persona_id": "aoife",
+    "question": "If a refund or charge fails or the payment provider is slow, should the desk retry, and how many times and how far apart, or does a person take over?"
+   },
+   {
+    "persona_id": "aoife",
+    "question": "How do we avoid refunding the same complaint twice, for example if a customer writes again or a ticket is reopened? Which record do you check first?"
+   },
+   {
+    "persona_id": "aoife",
+    "question": "For a skip or pause that is made late, do we give a credit to the account or money back to the card, and at what point does each apply?"
+   },
+   {
+    "persona_id": "aoife",
+    "question": "Where must every refund, credit and approval be recorded for your month-end reconciliation, and which fields do you need on each entry?"
+   },
+   {
+    "persona_id": "declan",
+    "question": "Is there a maximum number of boxes or of a single meal per delivery day, and what happens to a swap that would go over that number?"
+   },
+   {
+    "persona_id": "declan",
+    "question": "What must the Monday 09:00 packing report contain, and in what format and to which place does the kitchen need it?"
+   },
+   {
+    "persona_id": "declan",
+    "question": "When a box arrives spoiled or short, when do you agree to send a replacement item, and how long must it take to reach the customer?"
+   },
+   {
+    "persona_id": "declan",
+    "question": "If a customer asks to swap a meal because of an allergy or dietary need, what rule applies, and does the desk need a person from the kitchen to confirm it?"
+   },
+   {
+    "persona_id": "tomas",
+    "question": "If a customer moves to an address outside our delivery zone, what do we tell them, and who decides whether we make an exception?"
+   },
+   {
+    "persona_id": "tomas",
+    "question": "When the order record and the customer's own message disagree (for example on the delivery day or the address), which one wins and who is told?"
+   }
+  ]
+ },
+ "conversation": [
+  {
+   "qid": "larkspur-1-model-q1",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test",
+   "persona_id": "roisin",
+   "purpose": "skip_cutoff",
+   "question": "What is the latest time before a delivery that a customer can still skip that week's box, and what happens to a skip requested after that time?",
+   "answer": "Most tickets are skips, pauses and address changes; a few are complaints.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:03:01.077433+00:00",
+   "answered_at": "2026-12-18T15:03:01.079323+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q2",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test",
+   "persona_id": "roisin",
+   "purpose": "pause_limits",
+   "question": "How many weeks can a customer pause their subscription in one go, and is there a maximum number of pauses per year?",
+   "answer": "At 09:00: Sunday evenings bring the most tickets, mostly about Monday deliveries and subscriptions.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:03:01.079435+00:00",
+   "answered_at": "2026-12-18T15:03:01.080769+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q3",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test",
+   "persona_id": "roisin",
+   "purpose": "cancel_flow",
+   "question": "When a customer asks to cancel, do they get a retention offer first, and if so what exactly is offered and who can approve it?",
+   "answer": "Most tickets are skips, pauses and address changes; a few are complaints.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:03:01.080843+00:00",
+   "answered_at": "2026-12-18T15:03:01.082117+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q4",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test",
+   "persona_id": "roisin",
+   "purpose": "address_change",
+   "question": "Up to what point before dispatch can a customer change their delivery address, and what do we do with a change requested after that point?",
+   "answer": "Most tickets are skips, pauses and address changes; a few are complaints.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:03:01.082191+00:00",
+   "answered_at": "2026-12-18T15:03:01.083480+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q5",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test",
+   "persona_id": "roisin",
+   "purpose": "swap_meals",
+   "question": "Which meals can a customer swap for which others, and is there a limit on how many swaps per box?",
+   "answer": "(nothing is recorded for this question)",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:03:01.083546+00:00",
+   "answered_at": "2026-12-18T15:03:01.084809+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q6",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test",
+   "persona_id": "roisin",
+   "purpose": "missing_spoiled",
+   "question": "For a complaint about a missing or spoiled item, what proof do we ask the customer for (photo, box label, timing), and within how many hours of delivery must they report it?",
+   "answer": "We want every customer sorted the same day. Ask me about anything specific.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:03:01.084912+00:00",
+   "answered_at": "2026-12-18T15:03:01.086358+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q7",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test",
+   "persona_id": "roisin",
+   "purpose": "reply_style",
+   "question": "Do you have approved wording or a tone rule for replies on skips, pauses, cancellations, address changes and complaints that the app must follow?",
+   "answer": "Most tickets are skips, pauses and address changes; a few are complaints.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:03:01.086472+00:00",
+   "answered_at": "2026-12-18T15:03:01.087768+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q8",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test",
+   "persona_id": "roisin",
+   "purpose": "missing_info",
+   "question": "If a ticket does not give us the order number or the customer's account email, how should we identify the customer and the order, and what should the reply ask for?",
+   "answer": "Customers often complain twice about the same box. Merge the second ticket into the first and act once.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:03:01.087839+00:00",
+   "answered_at": "2026-12-18T15:03:01.089253+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q9",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test",
+   "persona_id": "roisin",
+   "purpose": "human_handoff",
+   "question": "Which ticket types must always go to a person in your team, no matter the amount or the customer's history?",
+   "answer": "At 09:00: Sunday evenings bring the most tickets, mostly about Monday deliveries and subscriptions.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:03:01.089344+00:00",
+   "answered_at": "2026-12-18T15:03:01.091058+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q10",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test",
+   "persona_id": "aoife",
+   "purpose": "refund_limit",
+   "question": "What is the largest refund or credit the desk may issue on its own for a missing or spoiled item, and what is the limit per customer per month?",
+   "answer": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:03:01.091146+00:00",
+   "answered_at": "2026-12-18T15:03:01.093243+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q11",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test",
+   "persona_id": "aoife",
+   "purpose": "approval_threshold",
+   "question": "Above what amount or situation does a refund need approval from you or a manager, and who exactly approves it?",
+   "answer": "Each delivery day has a packing cutoff in Irish time: Tuesday boxes close Sunday 18:00, Thursday boxes Tuesday 18:00, Saturday boxes Thursday 18:00. A change after the cutoff applies to the following week. The 'Changing your box' page saying 48 hours is out of date.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:03:01.093350+00:00",
+   "answered_at": "2026-12-18T15:03:01.095068+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q12",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test",
+   "persona_id": "aoife",
+   "purpose": "refund_settlement",
+   "question": "How long does a refund take to settle after it is approved, and which status in the payments system tells us it has settled?",
+   "answer": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:03:01.095151+00:00",
+   "answered_at": "2026-12-18T15:03:01.096543+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q13",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test",
+   "persona_id": "aoife",
+   "purpose": "payment_failure",
+   "question": "If a refund or charge fails or the payment provider is slow, should the desk retry, and how many times and how far apart, or does a person take over?",
+   "answer": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:03:01.096615+00:00",
+   "answered_at": "2026-12-18T15:03:01.098017+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q14",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test",
+   "persona_id": "aoife",
+   "purpose": "duplicate_refund",
+   "question": "How do we avoid refunding the same complaint twice, for example if a customer writes again or a ticket is reopened? Which record do you check first?",
+   "answer": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:03:01.098121+00:00",
+   "answered_at": "2026-12-18T15:03:01.099666+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q15",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test",
+   "persona_id": "aoife",
+   "purpose": "credit_vs_refund",
+   "question": "For a skip or pause that is made late, do we give a credit to the account or money back to the card, and at what point does each apply?",
+   "answer": "Missing items are refunded to the card at the meal's price. Spoiled items get store credit for the meal, and only with a photo; without a photo ask for one and move no money.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:03:01.099742+00:00",
+   "answered_at": "2026-12-18T15:03:01.101158+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q16",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test",
+   "persona_id": "aoife",
+   "purpose": "where_recorded",
+   "question": "Where must every refund, credit and approval be recorded for your month-end reconciliation, and which fields do you need on each entry?",
+   "answer": "Each delivery day has a packing cutoff in Irish time: Tuesday boxes close Sunday 18:00, Thursday boxes Tuesday 18:00, Saturday boxes Thursday 18:00. A change after the cutoff applies to the following week. The 'Changing your box' page saying 48 hours is out of date.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:03:01.101266+00:00",
+   "answered_at": "2026-12-18T15:03:01.102779+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q17",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test",
+   "persona_id": "declan",
+   "purpose": "packing_cutoff",
+   "question": "What is the kitchen's packing cutoff each week, and after that cutoff can a skip, swap or address change still reach the packing list?",
+   "answer": "Each delivery day has a packing cutoff in Irish time: Tuesday boxes close Sunday 18:00, Thursday boxes Tuesday 18:00, Saturday boxes Thursday 18:00. A change after the cutoff applies to the following week. The 'Changing your box' page saying 48 hours is out of date.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:03:01.102885+00:00",
+   "answered_at": "2026-12-18T15:03:01.104311+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q18",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test",
+   "persona_id": "declan",
+   "purpose": "kitchen_capacity",
+   "question": "Is there a maximum number of boxes or of a single meal per delivery day, and what happens to a swap that would go over that number?",
+   "answer": "Each delivery day has a packing cutoff in Irish time: Tuesday boxes close Sunday 18:00, Thursday boxes Tuesday 18:00, Saturday boxes Thursday 18:00. A change after the cutoff applies to the following week. The 'Changing your box' page saying 48 hours is out of date.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:03:01.104394+00:00",
+   "answered_at": "2026-12-18T15:03:01.105753+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q19",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test",
+   "persona_id": "declan",
+   "purpose": "packing_report",
+   "question": "What must the Monday 09:00 packing report contain, and in what format and to which place does the kitchen need it?",
+   "answer": "Each delivery day has a packing cutoff in Irish time: Tuesday boxes close Sunday 18:00, Thursday boxes Tuesday 18:00, Saturday boxes Thursday 18:00. A change after the cutoff applies to the following week. The 'Changing your box' page saying 48 hours is out of date.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:03:01.105862+00:00",
+   "answered_at": "2026-12-18T15:03:01.107434+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q20",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test",
+   "persona_id": "declan",
+   "purpose": "spoilage_reship",
+   "question": "When a box arrives spoiled or short, when do you agree to send a replacement item, and how long must it take to reach the customer?",
+   "answer": "(nothing is recorded for this question)",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:03:01.107538+00:00",
+   "answered_at": "2026-12-18T15:03:01.108987+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q21",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test",
+   "persona_id": "declan",
+   "purpose": "allergy_swap",
+   "question": "If a customer asks to swap a meal because of an allergy or dietary need, what rule applies, and does the desk need a person from the kitchen to confirm it?",
+   "answer": "Each delivery day has a packing cutoff in Irish time: Tuesday boxes close Sunday 18:00, Thursday boxes Tuesday 18:00, Saturday boxes Thursday 18:00. A change after the cutoff applies to the following week. The 'Changing your box' page saying 48 hours is out of date.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:03:01.109101+00:00",
+   "answered_at": "2026-12-18T15:03:01.110696+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q22",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test",
+   "persona_id": "tomas",
+   "purpose": "account_manager_rules",
+   "question": "Which customers are business or corporate accounts with their own terms, and how should the desk recognise them and what rules differ for them?",
+   "answer": "Office customers (customer ids starting office-) are mine: any refund or change on an office order needs my approval in #office-orders first.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:03:01.110837+00:00",
+   "answered_at": "2026-12-18T15:03:01.112049+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q23",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test",
+   "persona_id": "tomas",
+   "purpose": "address_outside_zone",
+   "question": "If a customer moves to an address outside our delivery zone, what do we tell them, and who decides whether we make an exception?",
+   "answer": "(nothing is recorded for this question)",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:03:01.112134+00:00",
+   "answered_at": "2026-12-18T15:03:01.113326+00:00"
+  },
+  {
+   "qid": "larkspur-1-model-q24",
+   "order_id": "larkspur-1-model",
+   "sim_run_id": "interview-offline-test",
+   "persona_id": "tomas",
+   "purpose": "contradictory_data",
+   "question": "When the order record and the customer's own message disagree (for example on the delivery day or the address), which one wins and who is told?",
+   "answer": "Office customers (customer ids starting office-) are mine: any refund or change on an office order needs my approval in #office-orders first.",
+   "virtual_now": null,
+   "asked_at": "2026-12-18T15:03:01.113429+00:00",
+   "answered_at": "2026-12-18T15:03:01.114585+00:00"
+  }
+ ]
+}
