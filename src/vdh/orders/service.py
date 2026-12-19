@@ -18,11 +18,13 @@ import asyncio
 import hashlib
 import json
 import logging
+import os
 import re
 import sqlite3
 import threading
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from vdh.frontdoor.contract import OrderState, OrderStatusOut, SubmitOrder, SubmitOrderOut
@@ -46,21 +48,57 @@ class OrderError(Exception):
     pass
 
 
+def _mask(v: Any, seen: Callable[[str], None] | None = None, secret: bool = False) -> Any:
+    """`v` with every value under a key/token/secret name replaced, at any depth; `seen` receives those values."""
+    if isinstance(v, dict):
+        return {k: _mask(x, seen, secret or any(w in k.lower() for w in ("key", "token", "secret", "bearer")))
+                for k, x in v.items()}
+    if isinstance(v, list):
+        return [_mask(x, seen, secret) for x in v]
+    if secret and isinstance(v, str) and v:
+        if seen is not None:
+            seen(v)
+        return "[stored in memory only]"
+    return v
+
+
 @dataclass
 class OrderSecrets:
-    """In-memory store of per-order secrets. Never persisted, never logged."""
+    """In-memory store of per-order secrets, never logged. With `keep_dir` (off by default) each order's are also kept
+    in a file only this user can read, so a restart does not lose an open run; delete them when the run ends."""
 
     _by_order: dict[str, dict[str, Any]] = field(default_factory=dict)
+    keep_dir: Path | None = None
+
+    def __post_init__(self) -> None:
+        if self.keep_dir is not None and self.keep_dir.is_dir():
+            for f in sorted(self.keep_dir.glob("*.json"), key=lambda p: p.stat().st_mtime):
+                d = json.loads(f.read_text())
+                self._hold(d["order_id"], d["world"], d["model_gateway"])
+
+    def _keep(self, order_id: str, world: dict[str, Any], model_gateway: dict[str, Any] | None) -> None:
+        assert self.keep_dir is not None
+        self.keep_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        f = self.keep_dir / f"{hashlib.sha256(order_id.encode()).hexdigest()[:16]}.json"
+        f.unlink(missing_ok=True)
+        fd = os.open(f, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as h:
+            json.dump({"order_id": order_id, "world": world, "model_gateway": model_gateway}, h)
 
     def put(self, order_id: str, world: dict[str, Any], model_gateway: dict[str, Any] | None) -> None:
+        self._hold(order_id, world, model_gateway)
+        if self.keep_dir is not None:
+            try:
+                self._keep(order_id, world, model_gateway)
+            except OSError as e:
+                log.error("run secrets not kept on disk", extra={"error": type(e).__name__})
+
+    def _hold(self, order_id: str, world: dict[str, Any], model_gateway: dict[str, Any] | None) -> None:
         self._by_order[order_id] = {"world": world, "model_gateway": model_gateway}
         for v in (world.get("factory_token"), world.get("app_token"), world.get("webhook_secret"),
                   world.get("inbound_secret")):
             SECRETS.add(v if isinstance(v, str) else None)
-        if model_gateway:
-            for k, v in model_gateway.items():
-                if "key" in k.lower() or "token" in k.lower():
-                    SECRETS.add(v if isinstance(v, str) else None)
+        _mask(model_gateway or {}, SECRETS.add)
 
     def get(self, order_id: str) -> dict[str, Any] | None:
         return self._by_order.get(order_id)
@@ -87,13 +125,12 @@ def _public_request(order: SubmitOrder) -> dict[str, Any]:
     """The order as stored: tokens and gateway credentials removed."""
     data = order.model_dump(mode="json")
     world = dict(data.get("world") or {})
-    for k in ("factory_token", "app_token"):
-        if k in world:
+    for k in ("factory_token", "app_token", "webhook_secret", "inbound_secret"):
+        if world.get(k):
             world[k] = "[stored in memory only]"
     data["world"] = world
     if data.get("model_gateway") is not None:
-        data["model_gateway"] = {k: ("[stored in memory only]" if ("key" in k.lower() or "token" in k.lower()) else v)
-                                 for k, v in data["model_gateway"].items()}
+        data["model_gateway"] = _mask(data["model_gateway"])
     return data
 
 

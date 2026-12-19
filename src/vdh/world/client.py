@@ -74,6 +74,8 @@ class WorldAuthError(WorldError):
 class WorldUnavailable(WorldError):
     """Retries exhausted on NOT_SENT / REFUSED (or AMBIGUOUS for a read). Nothing is known to have happened."""
 
+    refused = False  # True: the last answer said that the call was not served, so sending it again repeats nothing
+
 
 class AmbiguousOutcome(WorldError):
     """A write was sent and its outcome is unknown. Do not resend with a new key; reconcile by reading."""
@@ -160,6 +162,21 @@ def classify_envelope(data: Any) -> Envelope:
     return Envelope(EnvelopeKind.ERROR, response, replayed, status)
 
 
+def factory_accepted(res: "CallResult") -> bool:
+    """mark_build_complete / report_change_live: Sim Hours answers these with a control envelope
+    {"ok": true, "data": {order_id, version, seq, ...}, "error": null} that has no `response`. The money-path
+    classifier rightly calls that malformed (fail closed); for these two calls it is the acceptance.
+    Runs 4 and 5 (16 Dec) marked live orders failed because of this. Never used for world writes."""
+    if res.outcome is Outcome.OK:
+        return True
+    try:
+        data = json.loads(res.text)
+    except (TypeError, ValueError):
+        return False
+    return (isinstance(data, dict) and data.get("ok") is True and not data.get("error")
+            and isinstance(data.get("data"), dict))
+
+
 def _says_unavailable(err: Any, response: Any) -> bool:
     for v in (err, response):
         if isinstance(v, dict):
@@ -183,6 +200,7 @@ class _Exchange:
     status: int | None = None
     error: str | None = None
     sent: bool = False
+    retry_after: float = 0.0
 
 
 class _RecordingTransport(httpx.AsyncBaseTransport):
@@ -210,6 +228,10 @@ class _RecordingTransport(httpx.AsyncBaseTransport):
             ex.error = type(e).__name__
             raise
         ex.status = resp.status_code
+        try:  # seconds only; the date form is not used here
+            ex.retry_after = max(0.0, min(float(resp.headers.get("retry-after", 0)), 60.0))
+        except ValueError:
+            pass
         return resp
 
     async def aclose(self) -> None:
@@ -244,7 +266,9 @@ class WorldClient:
         max_attempts: int = 4,
         world_idempotency_verified: bool = False,
         catalog_path: Path | None = None,
+        backoff_s: tuple[float, float] = (0.2, 2.0),  # first and longest wait between attempts, before jitter
     ) -> None:
+        self.backoff_s = backoff_s
         self.mcp_url = mcp_url
         self._token = token
         self.timeout_s = timeout_s
@@ -331,8 +355,10 @@ class WorldClient:
                                                             "status": env.status})
             wait = min(delay * (1 + random.random()), 4.0)
             if once or time.monotonic() + wait >= end or attempts >= self.max_attempts * 3:
-                raise WorldUnavailable(f"{tool}: service unavailable (503) until the deadline; "
+                err = WorldUnavailable(f"{tool}: service unavailable (503) until the deadline; "
                                        f"last answer {json.dumps(data, default=str)[:300]}")
+                err.refused = True
+                raise err
             await asyncio.sleep(wait)
             delay = min(delay * 2, 4.0)
         ok = env.kind in (EnvelopeKind.PLAIN, EnvelopeKind.OK) and not res.isError
@@ -364,7 +390,8 @@ class WorldClient:
     async def _with_retries(self, label: str, fn: Any, *, write: bool, idempotency_key: str | None = None,
                             deadline_s: float | None = None, count: bool = False, once: bool = False) -> Any:
         end = time.monotonic() + (deadline_s if deadline_s is not None else self.timeout_s * self.max_attempts)
-        delay = 0.2
+        delay, longest = self.backoff_s
+        outcome = None
         for attempt in range(1, (1 if once else self.max_attempts) + 1):
             remaining = end - time.monotonic()
             if remaining <= 0:
@@ -385,6 +412,11 @@ class WorldClient:
                 raise WorldAuthError(f"{label}: {detail}")
             if outcome is Outcome.AMBIGUOUS and write and not self.world_idempotency_verified:
                 raise AmbiguousOutcome(label, idempotency_key or "", detail)
-            await asyncio.sleep(min(delay * (1 + random.random()), max(0.0, end - time.monotonic())))
-            delay = min(delay * 2, 2.0)
-        raise WorldUnavailable(f"{label}: no answer within {self.max_attempts} attempts or the deadline")
+            if once:
+                break
+            wait = max(delay * (1 + random.random()), *(e.retry_after for e in exchanges), 0.0)
+            await asyncio.sleep(min(wait, max(0.0, end - time.monotonic())))
+            delay = min(delay * 2, longest)
+        err = WorldUnavailable(f"{label}: no answer within {self.max_attempts} attempts or the deadline")
+        err.refused = outcome is Outcome.REFUSED
+        raise err

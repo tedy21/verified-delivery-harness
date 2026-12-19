@@ -24,7 +24,7 @@ from vdh import __version__
 from vdh.config import Settings
 from vdh.frontdoor.auth import Authenticator, AuthResult, SimHoursAuthMiddleware, webhook_ledger_for
 from vdh.frontdoor.contract import Deliver, DeliverOut, DescribeOut, OrderStatusOut, SubmitOrder, SubmitOrderOut
-from vdh.orders.service import OrderService
+from vdh.orders.service import OrderSecrets, OrderService
 from vdh.traffic.deliver import DeliverService
 
 log = logging.getLogger("vdh.frontdoor")
@@ -179,7 +179,9 @@ def create_front_door(settings: Settings, dispatcher: Any = None, runner: Any = 
     from vdh.traffic.delivery_store import DeliveryStore
 
     # One connection per service, shared across threads under each service's lock.
-    orders = OrderService(connect(settings.harness_db_path, "harness", shared=True), runner=runner)
+    orders = OrderService(connect(settings.harness_db_path, "harness", shared=True), runner=runner,
+                          secrets=OrderSecrets(keep_dir=settings.home / "run_secrets" if settings.vdh_keep_run_secrets
+                                               else None))
     deliveries = DeliverService(DeliveryStore(connect(settings.harness_db_path, "harness", shared=True)),
                                 dispatcher or NoLiveVersions(),
                                 deadline_s=settings.vdh_deliver_deadline_s, fraction=settings.vdh_deadline_fraction)

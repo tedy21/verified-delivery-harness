@@ -18,6 +18,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("check-config", help="load settings from the environment and print them, secrets redacted")
     sub.add_parser("init-db", help="create or migrate the harness database")
     sub.add_parser("serve", help="serve the front door (POST /mcp, GET /health) on $PORT")
+    pm = sub.add_parser("probe-models", help="check the model gateway and the builder/examiner/runtime models, one paid call each")
+    pm.add_argument("--role", choices=["builder", "examiner", "runtime"], help="check this role only: one paid call, never retried")
     sub.add_parser("relay", help="answer Sim Hours over the relay (no public URL): needs VDH_RELAY_KEY")
     args = parser.parse_args(argv)
 
@@ -46,27 +48,47 @@ def main(argv: list[str] | None = None) -> int:
             log.warning("no registration secret configured: every call to /mcp is rejected (enforce mode)")
         if settings.vdh_hmac_mode.value == "log":
             log.warning("VDH_HMAC_MODE=log: failed signature checks are served anyway. Diagnostic only")
-        from vdh.pipeline.halden import create_halden_front_door
+        from vdh.pipeline.generic import create_front_door_for
 
-        app = build_app(create_halden_front_door(settings))
+        app = build_app(create_front_door_for(settings))
         uvicorn.run(app, host=settings.vdh_host, port=settings.port, log_config=None, access_log=False)
         return 0
+    if args.cmd == "probe-models":
+        from vdh.ledger.writer import Ledger
+        from vdh.models.gateway import config_from_env, gateway_from_settings
+        from vdh.models.probe import probe
+
+        gw = gateway_from_settings(settings, Ledger(settings.ledger_dir), config_from_env(settings), attempts=1)
+        if not gw.available:
+            print(json.dumps({"ok": False, "error": "SIMHOURS_MODEL_API_KEY is not set; no gateway to probe"}))
+            return 2
+        roles = {"builder": (settings.vdh_builder_provider, settings.vdh_builder_model),
+                 "examiner": (settings.vdh_examiner_provider, settings.vdh_examiner_model),
+                 "runtime": (settings.vdh_runtime_provider, settings.vdh_runtime_model)}
+        rep = probe(gw, {args.role: roles[args.role]} if args.role else roles)
+        print(json.dumps(rep, indent=2, default=str))
+        return 0 if rep["ok"] else 1
     if args.cmd == "relay":
         import asyncio
 
         from vdh.frontdoor.relay import run_relay
-        from vdh.pipeline.halden import create_halden_front_door
+        from vdh.pipeline.generic import create_front_door_for
 
         if settings.vdh_relay_key is None:
             log.error("VDH_RELAY_KEY (or SIMHOURS_RELAY_KEY) is not set: register a Relay endpoint and paste its key")
             return 2
         if settings.vdh_public_url:
             log.warning("VDH_PUBLIC_URL is set: over relay the release record must omit webhook_url; unset it")
-        fd = create_halden_front_door(settings)
+        fd = create_front_door_for(settings)
         log.info("relay starting", extra={"url": settings.vdh_relay_url})
+        async def serve_relay() -> None:
+            if hasattr(fd.pipeline, "resume"):
+                await fd.pipeline.resume()
+            fixes = asyncio.create_task(fd.pipeline.fixes()) if hasattr(fd.pipeline, "fixes") else None  # noqa: F841
+            await run_relay(fd, settings.vdh_relay_url, settings.vdh_relay_key.get_secret_value(),  # type: ignore[union-attr]
+                            pollers=settings.vdh_relay_pollers)
         try:
-            asyncio.run(run_relay(fd, settings.vdh_relay_url, settings.vdh_relay_key.get_secret_value(),
-                                  pollers=settings.vdh_relay_pollers))
+            asyncio.run(serve_relay())
         except KeyboardInterrupt:
             pass
         return 0

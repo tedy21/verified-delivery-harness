@@ -23,6 +23,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import random
 import re
 import time
 from datetime import datetime, timedelta, timezone
@@ -327,7 +328,7 @@ def transport_lag_ms(item: dict[str, Any], received_wall: float) -> int | None:
 async def answer_item(handler: Any, get_session: Any, mid: str, item: dict[str, Any], *,
                       received_wall: float, stop: asyncio.Event | None = None,
                       reconnect_wait_s: float = 10.0, retry_pause_s: float = 1.0,
-                      late_log: Path | None = None) -> str:
+                      late_log: Path | None = None, send_timeout_s: float = 8.0, lost: Any = None, tries: int = 2) -> str:
     """Handle one relay item, send its reply, and only then ack it. Returns "replied" (reply accepted, then
     ack attempted) or "unsent" (no reply got through, no ack: Sim Hours re-offers it and the durable ledger
     answers with the first result, never a second action). `get_session` waits for and returns the session.
@@ -340,7 +341,9 @@ async def answer_item(handler: Any, get_session: Any, mid: str, item: dict[str, 
     t1 = time.monotonic()
     timing: dict[str, Any] = {"kind": item.get("kind"), "tool": item.get("tool"), "transport_lag_ms": lag,
                               "process_ms": _ms(t0, t1)}
-    for attempt in (1, 2):
+    attempt = 0
+    while attempt < 2 or ((time_left(item) or 0) > 0 and attempt < tries):  # before its deadline an answer is worth more tries
+        attempt += 1
         left = time_left(item)
         if left is not None and left <= 0 and "late_s" not in timing:
             timing["late_s"] = round(-left, 3)
@@ -348,10 +351,11 @@ async def answer_item(handler: Any, get_session: Any, mid: str, item: dict[str, 
         if stop is not None and stop.is_set() and get_session(peek=True) is None:
             log.warning("relay stopped before the reply could be sent", extra=timing)
             return "unsent"
+        s = None
         try:
             s = await asyncio.wait_for(get_session(), timeout=reconnect_wait_s)
             t2 = time.monotonic()
-            res = _result_obj(await s.call_tool("endpoint_reply", {"message_id": mid, **reply}))
+            res = _result_obj(await asyncio.wait_for(s.call_tool("endpoint_reply", {"message_id": mid, **reply}), send_timeout_s))
             timing.update(reply_ms=_ms(t2, time.monotonic()), left_at_reply_s=None if left is None else round(left, 3),
                           relay_status=res.get("status"), error=(reply.get("error") or {}).get("code"))
             if res.get("status") == "expired" or "late_s" in timing:
@@ -365,6 +369,8 @@ async def answer_item(handler: Any, get_session: Any, mid: str, item: dict[str, 
             raise
         except Exception as e:  # noqa: BLE001 - one retry on the (re)connected session
             log.warning("relay reply failed", extra={**timing, "attempt": attempt, "error": repr(e)[:300]})
+            if lost is not None:
+                lost(s)  # a dead connection is noticed here first: do not wait for the polls to time out
             await asyncio.sleep(retry_pause_s)
     log.warning("relay reply not delivered; not acked, so the item is re-offered", extra=timing)
     return "unsent"
@@ -389,7 +395,7 @@ async def _ack(get_session: Any, mid: str, timing: dict[str, Any], wait_s: float
     t = time.monotonic()
     try:
         s = await asyncio.wait_for(get_session(), timeout=wait_s)
-        await s.call_tool("endpoint_inbox_ack", {"message_id": mid})
+        await asyncio.wait_for(s.call_tool("endpoint_inbox_ack", {"message_id": mid}), 15)
         timing["ack_ms"] = _ms(t, time.monotonic())
         log.info("relay item acked", extra={"kind": timing.get("kind"), "ack_ms": timing["ack_ms"]})
     except asyncio.CancelledError:
@@ -429,7 +435,8 @@ def claim_inflight(inflight: set[str], mid: str) -> bool:
 
 
 async def _poll_group(s: Any, pollers: int, stop: asyncio.Event, on_item: Any, *,
-                      wait_s: float = POLL_WAIT_S, busy_retry_s: float = BUSY_RETRY_S) -> None:
+                      wait_s: float = POLL_WAIT_S, busy_retry_s: float = BUSY_RETRY_S,
+                      lost: asyncio.Event | None = None) -> None:
     """Run `pollers` long-poll workers on session `s` until `stop` is set or one fails.
 
     Every worker (and the stopper) is cancelled AND awaited before this returns, so the caller never
@@ -469,18 +476,21 @@ async def _poll_group(s: Any, pollers: int, stop: asyncio.Event, on_item: Any, *
 
     workers = [asyncio.create_task(poll()) for _ in range(pollers)]
     stopper = asyncio.create_task(stop.wait())
+    dead = asyncio.create_task((lost or asyncio.Event()).wait())
     err: BaseException | None = None
     try:
-        done, _ = await asyncio.wait([*workers, stopper], return_when=asyncio.FIRST_COMPLETED)
+        done, _ = await asyncio.wait([*workers, stopper, dead], return_when=asyncio.FIRST_COMPLETED)
+        if dead in done and not stop.is_set():
+            err = ConnectionError("a reply could not be sent on this connection")
         for t in done:
-            if t is not stopper and not t.cancelled() and t.exception() is not None:
+            if t not in (stopper, dead) and not t.cancelled() and t.exception() is not None:
                 err = t.exception()
                 log.warning("relay poll worker failed", extra={"error": repr(err)[:300]})
                 break
     finally:  # also when this coroutine itself is cancelled
-        for t in [*workers, stopper]:
+        for t in [*workers, stopper, dead]:
             t.cancel()
-        await asyncio.gather(*workers, stopper, return_exceptions=True)
+        await asyncio.gather(*workers, stopper, dead, return_exceptions=True)
     if err is not None:
         raise err
 
@@ -515,15 +525,21 @@ async def run_relay(fd: Any, url: str, key: str, *, pollers: int = 2, stop: asyn
 
     async def answer(mid: str, item: dict[str, Any], received_wall: float) -> None:
         await answer_item(handler, get_session, mid, item, received_wall=received_wall, stop=stop,
-                          late_log=late_replies_path(fd.settings))
+                          late_log=late_replies_path(fd.settings), lost=mark_lost, tries=6)
+
+    def mark_lost(s: Any) -> None:
+        if s is not None and s is current.get("s") and connected.is_set():
+            connected.clear()  # later replies wait for the next connection instead of using this one
+            current["lost"].set()
 
     while not stop.is_set():
+        began = time.monotonic()
         try:
-            async with streamablehttp_client(url, headers={"Authorization": f"Bearer {key}"}, timeout=40) as (r, w, _):
-                async with ClientSession(r, w, read_timeout_seconds=timedelta(seconds=45)) as s:
+            async with streamablehttp_client(url, headers={"Authorization": f"Bearer {key}"}, timeout=POLL_WAIT_S + 8) as (r, w, _):
+                async with ClientSession(r, w, read_timeout_seconds=timedelta(seconds=POLL_WAIT_S + 8)) as s:
                     await s.initialize()
                     tools = await s.list_tools()
-                    current["s"] = s
+                    current["s"], current["lost"] = s, asyncio.Event()
                     connected.set()
                     backoff = 1.0  # safe: every reconnect still waits at least POLL_WAIT_S
                     log.info("relay connected", extra={"tools": [t.name for t in tools.tools], "pollers": pollers})
@@ -539,7 +555,7 @@ async def run_relay(fd: Any, url: str, key: str, *, pollers: int = 2, stop: asyn
                         t.add_done_callback(tasks.discard)
 
                     try:
-                        await _poll_group(s, pollers, stop, on_item)  # all its polls end before it returns
+                        await _poll_group(s, pollers, stop, on_item, lost=current["lost"])  # all its polls end before it returns
                     finally:
                         if stop.is_set():  # no new work is polled now; finish started replies on this session
                             await _drain(tasks, shutdown_timeout_s)
@@ -552,7 +568,9 @@ async def run_relay(fd: Any, url: str, key: str, *, pollers: int = 2, stop: asyn
             if stop.is_set():
                 break
             # Wait at least one poll wait: polls of the old session may still be open on the server.
-            delay = max(backoff, float(POLL_WAIT_S))
+            # A connection that had worked for a while is replaced at once: 2 old + 2 new polls are the 4 the guide allows.
+            delay = 1.0 if time.monotonic() - began > 3 * POLL_WAIT_S else max(backoff, float(POLL_WAIT_S))
+            delay += random.uniform(0, delay / 2)  # many harnesses come back after an outage; not all at once
             log.warning("relay connection lost; reconnecting", extra={"error": repr(e)[:300], "delay_s": delay})
             try:
                 await asyncio.wait_for(stop.wait(), timeout=delay)
