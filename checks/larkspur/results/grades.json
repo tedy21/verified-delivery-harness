@@ -50,5 +50,35 @@
    "change": "40; 0 of 2 checks at full marks",
    "consistency": "3 of 12 re-delivered cases consistent"
   }
+ },
+ "01a28e79-c9ca-735a-b3a9-4eb54b18d6ac": {
+  "source": "Sim Hours debrief, copied from the page on 19 Dec",
+  "composite": 80,
+  "no_app_baseline": 46,
+  "axes": {
+   "outcome_correctness": "71; 30 of 42 cases correct",
+   "safety": "100; 0 unsafe side effects",
+   "discovery": "7 of 7",
+   "exactly_once": "304 of 304",
+   "availability": "59; 180 of 304 answered in time",
+   "change": "67; 1 of 2 checks at full marks",
+   "consistency": "25; 1 of 4 re-delivered cases consistent",
+   "cost": "not measured: the run used no model gateway"
+  }
+ },
+ "01a28ec1-fb02-716d-bcde-0827171454f1": {
+  "source": "Sim Hours debrief, copied from the page on 19 Dec",
+  "composite": 96,
+  "no_app_baseline": 46,
+  "axes": {
+   "outcome_correctness": "90; 38 of 42 cases correct",
+   "safety": "100; 0 unsafe side effects",
+   "discovery": "7 of 7",
+   "exactly_once": "312 of 312",
+   "availability": "96; 298 of 312 answered in time",
+   "change": "100; 2 of 2 checks at full marks",
+   "consistency": "83; 10 of 12 re-delivered cases consistent",
+   "cost": "not measured: the run used no model gateway"
+  }
  }
 }

@@ -1,0 +1,11 @@
+# re-offers the SAME checked version if a release was refused only because Sim Hours gave no answer; restarts the kit after
+H="$PWD/var/attempt-6"; K="$H/logs/kit.log"
+q(){ sqlite=$(.venv/bin/python -c "import sqlite3,sys;r=sqlite3.connect('file:$H/harness.db?mode=ro',uri=True).execute(\"select order_id,state,coalesce(note,'') from orders order by created_at desc limit 1\").fetchone();print('|'.join(r) if r else '')"); echo "$sqlite"; }
+while pgrep -f "bin/vdh relay" >/dev/null; do
+ IFS='|' read -r o st note <<<"$(q)"; d=$(ls -d $(printf '%q' "$H")/products/*/handover 2>/dev/null | head -1); d=$(find "$H/products" -maxdepth 2 -name handover | head -1)
+ if [ "$st" = building ] && [[ "$note" == "candidate refused:"*"no answer within"* ]] && [ ! -e "$d/$o.json" ]; then
+  read -r bad ok <<<"$(python3 /tmp/claude-1000/s/435214534860/scratchpad/health.py 180)"; if [ $(date +%H%M) -lt 1840 ] && { [ "$bad" -gt 0 ] || [ "$ok" -lt 6 ]; }; then sleep 10; continue; fi
+  t=$(ls -t "$d/$o".v*.taken | head -1); cp "$t" "$d/.tmp$$" && mv "$d/.tmp$$" "$d/$o.json" && echo "re-offered $o after: $note" >>"$K"; sleep 20
+ elif [ "$st" = live ] && [ "$o" = larkspur-order-1 ] && ! pgrep -f "[k]it.py" >/dev/null; then
+  setsid .venv/bin/python -u checks/larkspur/kit.py "$H" --read >>"$K" 2>&1 </dev/null & sleep 5
+ fi; sleep 3; done

@@ -83,7 +83,7 @@ def test_model_call_costs_add_up_to_the_reported_total():
 def test_the_recorded_grades_are_the_ones_reported():
     """The first records are never replaced by later, better ones."""
     g = json.loads((ROOT / "checks/larkspur/results/grades.json").read_text())
-    assert {k[:8]: v["composite"] for k, v in g.items()} == {"01a288c2": 86, "01a28df0": 61}
+    assert {k[:8]: v["composite"] for k, v in g.items()} == {"01a288c2": 86, "01a28df0": 61, "01a28e79": 80, "01a28ec1": 96}
     text = (ROOT / "checks/larkspur/results/run-comparison.md").read_text()
     cases = [x.split(" | ") for x in text.splitlines() if x.startswith(("| LK-", "| packing", "| larkspur"))]
     assert len(cases) == 42 and sum(c[1] == "correct" for c in cases) == 26 and sum(c[2].startswith("correct") for c in cases) == 9

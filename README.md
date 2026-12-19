@@ -4,7 +4,7 @@ A delivery harness for TRP2 Week 2: it takes a client's request from conversatio
 checked app, and serves that app's live traffic through a front door that implements Sim Hours
 Factory contract v1.
 
-**Status (19 Dec 2026).** The Halden Trail reference run scored 98/100 on Sim Hours (Run 5); that app was written by hand. Larkspur Pantry, also a hand-written app, scored 86 and then 61 during an outage ([why](checks/larkspur/results/run-comparison.md)). The pipeline for unfamiliar clients (discovery, mold, build, examiner, gate, push, switch) is built and tested against mock worlds with a scripted model. It has not yet built anything with a real model, for a real client or in a real GitHub repository. [CLAIMS.md](CLAIMS.md) says what is verified and what is not; [DESIGN.md](DESIGN.md) says how it works.
+**Status (19 Dec 2026).** The Halden Trail reference run scored 98/100 on Sim Hours (Run 5); that app was written by hand. Larkspur Pantry, also a hand-written app, scored 96 in its best run (01a28ec1); earlier runs scored 86, then 61 and 80 during outages ([why](checks/larkspur/results/run-comparison.md)). The pipeline for unfamiliar clients (discovery, mold, build, examiner, gate, push, switch) is built and tested against mock worlds with a scripted model. It has not yet built anything with a real model, for a real client or in a real GitHub repository. [CLAIMS.md](CLAIMS.md) says what is verified and what is not; [DESIGN.md](DESIGN.md) says how it works.
 
 ## How to start
 

@@ -1,0 +1,11 @@
+# reads the relay log only: bad transport signs and good replies in the last N seconds
+import json,sys,glob,datetime as d
+f=sorted(glob.glob('var/attempt-6/logs/relay-*.log'))[-1]; n=int(sys.argv[1]); now=d.datetime.now(d.timezone.utc); bad=ok=0
+for l in open(f).readlines()[-4000:]:
+    try:r=json.loads(l)
+    except Exception:continue
+    if (now-d.datetime.fromisoformat(r["ts"])).total_seconds()>n: continue
+    m=r["msg"]
+    if 'HTTP/1.1 5' in m or m in("relay poll without an answer; polling again","relay connection lost; reconnecting","relay poll worker failed","world call failed"): bad+=1
+    elif 'HTTP/1.1 200' in m: ok+=1
+print(bad,ok)

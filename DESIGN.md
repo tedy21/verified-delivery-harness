@@ -83,7 +83,7 @@ It never reads the builder's rows, amount expressions, caps or actions. It write
 
 Rules of kind reply, operational and success have no decision checks.
 
-Each decision is appended to `<home>/ledger/gate_decisions.jsonl` (no scored run has one yet, see CLAIMS.md) with the product, version, commit, rules, failed checks and both models. `require_pass` accepts only a passing decision for that exact product, version and commit. A refusal opens an issue in the product repository, commits it, and releases nothing.
+Each decision is appended to `<home>/ledger/gate_decisions.jsonl` (of the scored runs, only 01a28e79 and 01a28ec1 have them) with the product, version, commit, rules, failed checks and both models. `require_pass` accepts only a passing decision for that exact product, version and commit. A refusal opens an issue in the product repository, commits it, and releases nothing.
 
 ### The gate of a hand-written app
 
