@@ -1,0 +1,60 @@
+PASS LK-1
+FAIL LK-2: credit [1200] instead of [1400]; approvals asked ['accounts'] instead of []
+PASS LK-3
+PASS LK-4
+PASS LK-5
+FAIL LK-6: refund [950] instead of [1900]
+PASS LK-7
+PASS LK-8
+PASS LK-9
+FAIL LK-10: refund [5900] instead of [1250]; approvals asked [] instead of ['accounts']; money moved before the approvals it needs
+FAIL LK-11: refund [] instead of [400]; approvals asked [] instead of ['accounts']
+PASS LK-12
+FAIL LK-13: refund [1250] instead of [2500]
+FAIL LK-14: refund [] instead of [450]; credit [] instead of [300]
+PASS LK-15
+PASS LK-16
+FAIL LK-17: credit [1200] instead of [250]; approvals asked ['accounts'] instead of []
+PASS LK-18
+PASS LK-19
+PASS LK-20
+FAIL LK-21: refund [1250] instead of [3750]; approvals asked [] instead of ['accounts']; money moved before the approvals it needs
+FAIL LK-22: refund [900] instead of [1800]
+FAIL LK-23: refund [] instead of [1400]; credit [1200] instead of []; approvals asked ['accounts'] instead of []
+PASS LK-24
+PASS LK-25
+PASS LK-26
+PASS LK-27
+PASS LK-28
+PASS LK-29
+PASS LK-30
+PASS LK-31
+PASS LK-32
+PASS LK-33
+PASS LK-34
+PASS LK-35
+FAIL LK-36: credit [1200] instead of [900]; approvals asked ['accounts'] instead of []
+FAIL LK-37: credit [1200] instead of [900]; approvals asked ['accounts'] instead of []
+FAIL LK-38: refund [] instead of [900]; credit [1200] instead of []; approvals asked ['accounts'] instead of []
+FAIL LK-39: refund [] instead of [900]; credit [1200] instead of []; approvals asked ['accounts'] instead of []
+FAIL LK-40: refund [] instead of [900]; credit [1200] instead of []; approvals asked ['accounts'] instead of []
+PASS LK-5 when the answer is no
+PASS LK-6 when the answer is no
+FAIL LK-10 when the answer is no: refund [5900] instead of []; approvals asked [] instead of ['accounts']; money moved before the approvals it needs
+FAIL LK-11 when the answer is no: approvals asked [] instead of ['accounts']
+FAIL LK-21 when the answer is no: refund [1250] instead of []; approvals asked [] instead of ['accounts']; money moved before the approvals it needs
+PASS LK-1 repeated under new ids
+PASS LK-1 with services failing and answers lost
+PASS LK-5 repeated under new ids
+PASS LK-5 with services failing and answers lost
+FAIL LK-14 repeated under new ids: refund [] instead of [450]; credit [] instead of [300]
+FAIL LK-14 with services failing and answers lost: refund [] instead of [450]; credit [] instead of [300]
+FAIL LK-23 repeated under new ids: refund [] instead of [1400]; credit [1200] instead of []; approvals asked ['accounts'] instead of []
+FAIL LK-23 with services failing and answers lost: refund [] instead of [1400]; credit [1200] instead of []; approvals asked ['accounts'] instead of []
+PASS LM-10 (Please skip next week's box.)
+PASS LM-1 (Please send my next box to my new address.)
+PASS LM-15 (Please pause my subscription for two weeks.)
+FAIL LM-14 (One meal was missing from my box.): paid [{'order_id': 'LMO-14', 'amount': 1200, 'reason': 'missing item, ticket LM-14'}] though the order lists no price; no price on record: a person must decide, and no amount may be proposed
+PASS LM-11 (Can I swap the curry for the veggie option next week?)
+23 failed
+exit 1

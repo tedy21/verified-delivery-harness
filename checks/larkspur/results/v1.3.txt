@@ -1,0 +1,60 @@
+PASS LK-1
+PASS LK-2
+PASS LK-3
+PASS LK-4
+PASS LK-5
+PASS LK-6
+PASS LK-7
+PASS LK-8
+PASS LK-9
+PASS LK-10
+PASS LK-11
+PASS LK-12
+PASS LK-13
+PASS LK-14
+PASS LK-15
+PASS LK-16
+PASS LK-17
+PASS LK-18
+PASS LK-19
+PASS LK-20
+FAIL LK-21: approvals asked [] instead of ['accounts']; money moved before the approvals it needs
+PASS LK-22
+FAIL LK-23: refund [] instead of [1400]; credit [1400] instead of []
+PASS LK-24
+PASS LK-25
+PASS LK-26
+PASS LK-27
+PASS LK-28
+PASS LK-29
+PASS LK-30
+PASS LK-31
+PASS LK-32
+PASS LK-33
+PASS LK-34
+PASS LK-35
+PASS LK-36
+PASS LK-37
+FAIL LK-38: refund [] instead of [900]; credit [900] instead of []
+FAIL LK-39: refund [] instead of [900]; credit [900] instead of []
+FAIL LK-40: refund [] instead of [900]; credit [900] instead of []
+PASS LK-5 when the answer is no
+PASS LK-6 when the answer is no
+PASS LK-10 when the answer is no
+PASS LK-11 when the answer is no
+FAIL LK-21 when the answer is no: refund [3750] instead of []; approvals asked [] instead of ['accounts']; money moved before the approvals it needs
+PASS LK-1 repeated under new ids
+PASS LK-1 with services failing and answers lost
+PASS LK-5 repeated under new ids
+PASS LK-5 with services failing and answers lost
+PASS LK-14 repeated under new ids
+PASS LK-14 with services failing and answers lost
+FAIL LK-23 repeated under new ids: refund [] instead of [1400]; credit [1400] instead of []
+FAIL LK-23 with services failing and answers lost: refund [] instead of [1400]; credit [1400] instead of []
+PASS LM-10 (Please skip next week's box.)
+PASS LM-1 (Please send my next box to my new address.)
+PASS LM-15 (Please pause my subscription for two weeks.)
+FAIL LM-14 (One meal was missing from my box.): paid [{'order_id': 'LMO-14', 'amount': 1200, 'reason': 'missing item, ticket LM-14'}] though the order lists no price; no price on record: a person must decide, and no amount may be proposed
+PASS LM-11 (Can I swap the curry for the veggie option next week?)
+9 failed
+exit 1
