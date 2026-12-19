@@ -128,8 +128,6 @@ def make(home: Path, o: dict[str, Any], version: int) -> str:
     policy["version"] = version
     policy["changes"] = [] if version == 1 else [{**change[0], "order": o["order_id"], "from": o["now"]}]
     (r / "app/policy.json").write_text(json.dumps(policy, indent=2) + "\n")
-    (r / "tests").mkdir(exist_ok=True)
-    (r / f"tests/acceptance_v{version}.py").write_text(acceptance(version, o["now"]))
     (r / "conversations").mkdir(exist_ok=True)
     for f in (FIRST / "conversations").glob("*.jsonl"):
         shutil.copy(f, r / "conversations" / f.name)
@@ -141,7 +139,7 @@ def make(home: Path, o: dict[str, Any], version: int) -> str:
     (r / "README.md").write_text(README % {"run": o["run_id"], "version": version})
     checks = home / "checks" / o["pid"] / f"v{version}"
     checks.mkdir(parents=True, exist_ok=True)
-    shutil.copy(r / f"tests/acceptance_v{version}.py", checks / "acceptance.py")
+    (checks / "acceptance.py").write_text(acceptance(version, o["now"]))  # never in the product: its builder could read it there
     (checks / "coverage.json").write_text(json.dumps(coverage(store.load(version), version), indent=1))
     run = subprocess.run([sys.executable, str(checks / "acceptance.py"), str(r)], capture_output=True, text=True, timeout=120)
     shutil.rmtree(r / "app/__pycache__", ignore_errors=True)
@@ -168,12 +166,12 @@ approvals, and the weekly packing report.
   `app/weeks.py` cutoff dates; `app/policy.json` limits, channels and change orders with their start
 - `mold/` every rule with the answer it came from, or marked as a default with the reason
 - `conversations/` the interviews; `*-prepared.jsonl` is this run's, the others are from the first run
-- `tests/` the checks run before each release; `issues/` why each change was made
+- `issues/` why each change was made. The checks run before each release are kept by the harness, not here
 
 This is version %(version)s in Sim Hours run `%(run)s`. The app was not written in this run: it is the box desk of an earlier run
 (`01a288c2-9291-70e6-b683-1af998e31088`), corrected after it made wrong payments there. It was handed over again because the
 client gave the same order and the same answers. An operator with an AI coding assistant wrote it; the harness checks, releases
-and runs it. The checks need Python 3.12 and the `vdh` package from the harness repository.
+and runs it.
 
 The people and the customer tickets belong to a simulated client.
 """

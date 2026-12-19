@@ -61,6 +61,7 @@ class Settings(BaseSettings):
     vdh_deliver_deadline_s: int = 60  # brief: 60 s unless the scenario says otherwise
     vdh_deadline_fraction: Decimal = Decimal("0.75")
     vdh_checks_dir: Path | None = None  # examiner-only; never handed to builders
+    vdh_require_builder_session: bool = False  # true: the operator gate refuses an app no sandboxed `vdh builder` session made
     vdh_log_level: str = "INFO"
     vdh_repo_url: str | None = None  # reported by describe; the public harness repository
     vdh_host: str = "127.0.0.1"  # bind address for `vdh serve`

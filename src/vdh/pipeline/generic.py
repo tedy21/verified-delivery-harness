@@ -27,6 +27,7 @@ from vdh.apps.generic.app import GenericApp
 from vdh.apps.generic.extract import ModelExtractor
 from vdh.config import Settings
 from vdh.examiner.examiner import Examiner
+from vdh.release.barrier import copies
 from vdh.ledger.writer import Ledger
 from vdh.models.gateway import (GatewayError, ModelGateway, choose_model, config_from_env, config_from_order, field_names,
                                 gateway_from_settings, parse_prices)
@@ -326,7 +327,8 @@ class GenericPipeline:
             mutation = ex.mutation_report(mold, checks)
         decision = self.gate.decide(product_id=product_id, version=version, commit=commit, sim_run_id=sim,
                                     rules=sorted(ex.required_rules(mold)), results=results,
-                                    examiner_model=e_model, builder_model=b_model)
+                                    examiner_model=e_model, builder_model=b_model,
+                                    checks_in_product=copies(repo_dir, commit, self.checks_dir() / product_id / f"v{version}"))
         if health:
             decision = self.gate.decide(product_id=product_id, version=version, commit=commit, sim_run_id=sim,
                                         rules=["health"], results=[], examiner_model=e_model, builder_model=b_model)

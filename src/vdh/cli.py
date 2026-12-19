@@ -21,6 +21,10 @@ def main(argv: list[str] | None = None) -> int:
     pm = sub.add_parser("probe-models", help="check the model gateway and the builder/examiner/runtime models, one paid call each")
     pm.add_argument("--role", choices=["builder", "examiner", "runtime"], help="check this role only: one paid call, never retried")
     sub.add_parser("relay", help="answer Sim Hours over the relay (no public URL): needs VDH_RELAY_KEY")
+    bp = sub.add_parser("builder", help="run a builder's command in a sandbox that holds the product repository and no checks")
+    bp.add_argument("product")
+    bp.add_argument("--network", action="store_true", help="let the builder reach the network, for a coding agent that calls a model")
+    bp.add_argument("command", nargs=argparse.REMAINDER, help="after --; default: a shell")
     args = parser.parse_args(argv)
 
     settings = load_settings()
@@ -39,6 +43,19 @@ def main(argv: list[str] | None = None) -> int:
         conn.close()
         log.info("harness database ready", extra={"path": str(settings.harness_db_path)})
         return 0
+    if args.cmd == "builder":
+        from vdh.ledger.writer import Ledger
+        from vdh.release.barrier import BarrierUnavailable, run_builder
+
+        try:
+            s = run_builder([c for c in args.command if c != "--"] or ["/bin/bash"], product_id=args.product,
+                            repo=settings.home / "products" / args.product / "repo", network=args.network,
+                            checks=(settings.vdh_checks_dir or settings.home / "checks") / args.product, ledger=Ledger(settings.ledger_dir))
+        except BarrierUnavailable as e:
+            log.error(str(e))
+            return 2
+        print(s.model_dump_json(indent=1))
+        return 0 if s.exit_code == 0 else 1
     if args.cmd == "serve":
         import uvicorn
 

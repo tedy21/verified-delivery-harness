@@ -1,0 +1,12 @@
+larkspur-pantry-ed7e6979 v1 494036f3ca6b run 01a288c2: holds tests/acceptance_v1.py
+larkspur-pantry-ed7e6979 v1.1 f3b23b897e4d run 01a288c2: holds tests/acceptance_v1.py, tests/acceptance_v1_1.py
+larkspur-pantry-ed7e6979 v1.2 a25cb973d5d2 run 01a288c2: holds tests/acceptance_v1.py, tests/acceptance_v1_1.py, tests/acceptance_v1_2.py
+larkspur-pantry-ed7e6979 v1.3 ac3c22acc600 run 01a288c2: holds tests/acceptance_v1.py, tests/acceptance_v1_1.py, tests/acceptance_v1_2.py, tests/acceptance_v1_3.py
+larkspur-pantry-ed7e6979 v2 ee99933dd268 run 01a288c2: holds tests/acceptance_v1.py, tests/acceptance_v1_1.py, tests/acceptance_v1_2.py, tests/acceptance_v1_3.py, tests/acceptance_v2.py
+larkspur-pantry-c1a52710 v1 628f907284ad run 01a28df0: holds tests/acceptance_v1.py
+larkspur-pantry-3a21a02a v1 bf749c882efe run 01a28e79: holds tests/acceptance_v1.py
+larkspur-pantry-3a21a02a v2 a6a2857caed1 run 01a28e79: holds tests/acceptance_v1.py, tests/acceptance_v2.py
+larkspur-pantry-a0e95ca1 v1 8a63b11afc48 run 01a28ec1: holds tests/acceptance_v1.py
+larkspur-pantry-a0e95ca1 v2 fe016806ab04 run 01a28ec1: holds tests/acceptance_v1.py, tests/acceptance_v2.py
+10 of 10 released commits hold acceptance checks, so their builder could read them.
+The Halden releases are commits of the harness repository and have no separate checks.

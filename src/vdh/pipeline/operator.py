@@ -30,6 +30,7 @@ from typing import Any
 from vdh.config import Settings
 from vdh.ledger.writer import Ledger
 from vdh.pipeline.common import _save_catalog, app_class
+from vdh.release.barrier import copies, session_of
 from vdh.release.gate import CheckResult, Gate
 from vdh.release.product_repo import AUTHOR
 from vdh.release.runtime import Runtime
@@ -197,7 +198,8 @@ class OperatorPipeline:
             problem = None
         except Exception as e:  # the refusal is recorded like a pass
             results, rules, problem = getattr(e, "results", []), getattr(e, "rules", ["acceptance"]), e
-        gate = self.gate.decide(product_id=pid, version=version, commit=commit, sim_run_id=row["run_id"], rules=rules, results=results)
+        gate = self.gate.decide(product_id=pid, version=version, commit=commit, sim_run_id=row["run_id"], rules=rules, results=results,
+                                **({} if problem else await asyncio.to_thread(self._barrier, pid, version, commit, folder)))
         self._stage(row, pid, "acceptance checks", began, "fail" if problem or not gate.passed else "ok", commit)
         self._since[order_id] = utcnow()  # a refused version: the next wait starts here, so that no time is counted twice
         if problem is not None:
@@ -241,6 +243,13 @@ class OperatorPipeline:
             "stage": stage, "harness": "vdh-operator", "model": None, "reason": "the order brings no model access; no model is called",
             "started": began, "ended": ended, "outcome": outcome, "commit": commit,
             "duration_ms": int((datetime.fromisoformat(ended) - datetime.fromisoformat(began)).total_seconds() * 1000)})
+
+    def _barrier(self, pid: str, version: str, commit: str, folder: Path) -> dict[str, Any]:
+        """Could the builder of this app read its checks? What the gate needs to know (release/barrier.py)."""
+        checks = (self.settings.vdh_checks_dir or self.settings.home / "checks") / pid / f"v{version}"
+        return {"checks_in_product": copies(self.settings.home / "products" / pid / "repo", commit, checks),
+                "builder_session": session_of(self.ledger, pid, folder / "app"),
+                "require_session": self.settings.vdh_require_builder_session}
 
     def _accept(self, pid: str, version: str, folder: Path) -> tuple[list[CheckResult], list[str]]:
         """Run the acceptance checks twice, each time in a process of its own. Gives the results by check, and the rules they must
@@ -328,7 +337,8 @@ class OperatorPipeline:
             ho = json.loads(f.read_text())
             folder = await asyncio.to_thread(self._export, pid, str(ho["version"]), ho["commit"])
             results, rules = await asyncio.to_thread(self._accept, pid, str(ho["version"]), folder)
-            gate = self.gate.decide(product_id=pid, version=str(ho["version"]), commit=ho["commit"], sim_run_id=o["run_id"], rules=rules, results=results)
+            gate = self.gate.decide(product_id=pid, version=str(ho["version"]), commit=ho["commit"], sim_run_id=o["run_id"], rules=rules, results=results,
+                                    **await asyncio.to_thread(self._barrier, pid, str(ho["version"]), ho["commit"], folder))
             self.gate.require_pass(gate.gate_id, product_id=pid, version=str(ho["version"]), commit=ho["commit"])
             live = await self._live(pid, sec["world"])
             app = self._load(pid, str(ho["version"]), ho["commit"], folder, live, tuple(old.covers_changes))

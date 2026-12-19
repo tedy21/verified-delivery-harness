@@ -151,6 +151,13 @@ class RoutingChange(Record):
     reason: str
     before_stage_runs: list[str] = []
     after_stage_runs: list[str] = []
+    decided_at: str | None = None
+    recorded_at: str | None = None  # later than decided_at when the decision was written down afterwards
+    decision_source: str | None = None  # the file in which the decision was made
+    level: str | None = None  # how the effect was measured: scored runs (L4) or an offline replay (L0)
+    effect: dict[str, dict[str, str]] = {}  # measure -> {"before": ..., "after": ...}
+    evidence: list[str] = []
+    limits: str | None = None  # what the comparison does not show
 
 
 class GateDecision(Record):
@@ -168,6 +175,23 @@ class GateDecision(Record):
     checks_failed: list[str] = []
     examiner_model: str | None = None
     builder_model: str | None = None
+    checks_in_product: list[str] = []  # files of the commit that hold the checks: always refused
+    builder_session: str | None = None  # the sandboxed session (builder_sessions) that left exactly this app; null: none did
+
+
+class BuilderSession(Record):
+    schema_: Literal["builder_session.v1"] = Field("builder_session.v1", alias="schema")
+    id: str
+    product_id: str
+    command: str
+    network: bool
+    started: str
+    ended: str
+    exit_code: int
+    app_sha256: str
+    check_files: int
+    readable_inside: list[str]
+    readable_outside: int
 
 
 # kind -> (file stem, model). One JSONL file per kind under ledger/.
@@ -180,4 +204,5 @@ KINDS: dict[str, type[Record]] = {
     "routing_changes": RoutingChange,
     "conversations": QA,
     "gate_decisions": GateDecision,
+    "builder_sessions": BuilderSession,
 }

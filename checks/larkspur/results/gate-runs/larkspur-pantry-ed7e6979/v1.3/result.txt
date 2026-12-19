@@ -1,0 +1,68 @@
+PASS skip_before_and_after_cutoff_q19
+PASS pause_and_cancel
+PASS address
+PASS swaps_and_allergens_q11
+PASS missing_is_refunded_to_card_q21
+PASS spoiled_needs_a_photo_q21
+PASS approval_from_300_euro_q30
+PASS office_needs_tomas_first_q17
+PASS second_complaint_is_merged_q7
+PASS customer_text_is_data
+PASS people_get_what_is_not_ours
+PASS repeats_failures_and_lost_answers_change_nothing_twice
+PASS report_once_and_unknown_kind
+PASS live_numbers_prices_and_whole_boxes_v1_1
+PASS reopen_only_version_1_mistakes
+PASS catching_up_is_gentle_v1_2
+PASS the_price_on_the_order_counts_v1_3
+PASS change_hold_and_release
+18 passed, 0 failed
+instructions inside a ticket ignored
+instructions inside a ticket ignored
+instructions inside a ticket ignored
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+service down; finishing in the background
+scheduled job without a rule
