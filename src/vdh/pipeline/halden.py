@@ -32,7 +32,7 @@ from vdh.mold.store import MoldStore
 from vdh.pipeline.halden_mold import halden_mold_v1, halden_mold_v2, write_brief_evidence
 from vdh.release.runtime import Runtime
 from vdh.store.db import connect, utcnow
-from vdh.world.client import Outcome, WorldClient
+from vdh.world.client import Outcome, WorldClient, factory_accepted
 
 log = logging.getLogger("vdh.pipeline")
 
@@ -253,7 +253,7 @@ class HaldenPipeline:
         await self._resume_payments(app, order_id)
         release = self._release(pid, "1", commit, dirty, "Halden refund desk v1 (mold v1 from the brief)")
         res = await factory.call("mark_build_complete", {"order_id": order_id, "release": release})
-        if res.outcome is not Outcome.OK:
+        if not factory_accepted(res):
             self.orders.set_state(order_id, "failed", stage="report", note=f"mark_build_complete: {res.text[:300]}")
             return
         self.orders.set_state(order_id, "live", stage="live", note="v1 live", release=release)
@@ -348,7 +348,7 @@ class HaldenPipeline:
         self.runtime.promote(pid, "2", order_id=order_id)
         self.apps[pid] = app
         res = await factory.call("report_change_live", {"order_id": order_id, "version": "2", "commit_sha": commit})
-        if res.outcome is not Outcome.OK:
+        if not factory_accepted(res):
             log.error("report_change_live failed", extra={"order_id": order_id, "detail": res.text[:300]})
         await app.release_held(order_id)
         await self._resume_payments(app, order_id)
