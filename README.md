@@ -4,10 +4,7 @@ A delivery harness for TRP2 Week 2: it takes a client's request from conversatio
 checked app, and serves that app's live traffic through a front door that implements Sim Hours
 Factory contract v1.
 
-**Status:** early build. Built so far: storage, ledger, delivery idempotency, the front door
-(the four contract tools, with Standard Webhooks signature verification) the world client and the versioned mold. Discovery, build stages,
-examiner, gate and deployment are not built yet. Both have been tested only against our own
-mocks of Sim Hours; neither has been checked against the real Sim Hours service yet.
+**Status (18 Dec 2026).** The Halden Trail reference run scored 98/100 on Sim Hours (Run 5); that app was written by hand. The pipeline for unfamiliar clients (discovery, mold, build, examiner, gate, push, switch) is built and tested against mock worlds with a scripted model. It has not yet met a real model, a real client or a real GitHub repository. [CLAIMS.md](CLAIMS.md) says what is verified and what is not; [DESIGN.md](DESIGN.md) says how it works.
 
 ## How to start
 
@@ -30,9 +27,20 @@ uv run python -m mocks.simhours_driver --url http://127.0.0.1:8080/mcp --secret 
 
 Incoming calls are verified as [Standard Webhooks](https://www.standardwebhooks.com/) (`webhook-id`, `webhook-timestamp`, `webhook-signature`) with the `whsec_` registration secret; a repeated `webhook-id` or a timestamp more than 300 s off is rejected. `VDH_HMAC_MODE=enforce` is the default; `log` is for diagnosis only.
 
+## Running it for Sim Hours
+
+```bash
+uv run vdh relay                                   # no public address needed; needs VDH_RELAY_KEY
+docker build -t vdh . && docker run -p 8080:8080 -e VDH_REGISTRATION_SECRET=whsec_... vdh   # the sandbox image
+touch "$VDH_HOME/KILL"                             # kill switch: no model call is made while this file exists
+```
+
+Set `VDH_DELIVER_DEADLINE_S` to the scenario's deadline (60 s unless it says otherwise; Halden Trail's is 120 s).
+
 ## Registered coding harnesses and models
 
-None registered yet. This section will list exactly what `describe` reports.
+- **Coding harnesses: none registered.** `describe` reports an empty list. The pipeline calls models directly and no coding agent writes product code; the model writes the mold and its program (see DESIGN.md).
+- **Models: none fixed, and `describe` reports an empty list.** Each role (builder, examiner, runtime) uses `VDH_<ROLE>_MODEL` when set. Otherwise the harness chooses from the models the order or its gateway lists, and the choice is in the log and `ledger/model_calls.jsonl`. No real model has been used yet.
 
 ## Layout
 
@@ -48,6 +56,11 @@ src/vdh/frontdoor/             MCP server (four tools), Standard Webhooks middle
 src/vdh/orders/service.py      submit_order / order_status
 src/vdh/mold/                   versioned mold: schema, validator, diff, immutable version store
 src/vdh/world/client.py        outbound MCP client to a world: tools/list catalog, Bearer token, retry classes
+src/vdh/pipeline/              generic pipeline (discovery, builder, release) and the Halden reference
+src/vdh/examiner/, release/    checks, gate, product repository, GitHub App, version switch
+src/vdh/models/gateway.py      metered model calls, budget, kill switch
+src/vdh/apps/                  generic runtime and decision engine; the hand-written Halden desk
+CLAIMS.md RELEASES.md RESULTS.md ledger/ conversations/ deliveries/   submission evidence
 mocks/simhours_driver.py       a MOCK of the Sim Hours caller, for local tests only
 mocks/fake_world.py            a MOCK world with fault injection, for local tests only
 tests/unit, tests/failure      unit and crash tests (`pytest -m unit`)
@@ -63,6 +76,7 @@ tests/integration              against our own mocks only (`pytest -m mock_integ
 | MCP Python SDK (`mcp` 1.x) | modelcontextprotocol.io | MIT | — |
 | `standardwebhooks` (signature verification) | standardwebhooks.com | MIT | the webhook-id ledger and middleware around it are ours |
 | `jsonschema` (argument checks against the world's schemas) | python-jsonschema | MIT | — |
+| PyJWT (`pyjwt[crypto]`, GitHub App sign-in) | github.com/jpadilla/pyjwt | MIT | — |
 | Starlette, Uvicorn, HTTPX | encode.io | BSD-3-Clause | — |
 | SQLite (Python stdlib `sqlite3`) | sqlite.org | public domain | — |
 
