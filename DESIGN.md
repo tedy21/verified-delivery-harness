@@ -70,7 +70,9 @@ It never reads the builder's rows, amount expressions, caps or actions. It write
 - each amount raised by 10%;
 - the approval limit multiplied by 10.
 
-**Where the checks live.** Checks and results are stored under `VDH_CHECKS_DIR` (default `<home>/checks`), outside every product repository. The builder's prompts are built only from the request, the conversation and the tool list. There is no separate checks repository. For Larkspur, the rule coverage, the examiner, the planted mistakes and the results are in `checks/larkspur/` here; the acceptance checks of each release are in `tests/` of its bundle in `products/`. This boundary is enforced by the code paths, **not by the operating system**: both run as the same OS user in one process.
+**Where the checks live.** Checks and results are stored under `VDH_CHECKS_DIR` (default `<home>/checks`), outside every product repository. The builder's prompts are built only from the request, the conversation and the tool list. There is no separate checks repository. For Larkspur, the rule coverage, the examiner, the planted mistakes and the results are in `checks/larkspur/` here; the acceptance checks of each release are in `tests/` of its bundle in `products/`. In the generic pipeline this boundary is kept by the code paths: the builder is a model that gets a prompt and no files.
+
+**A builder that works on files** is started with `vdh builder <product> -- <command>` (`release/barrier.py`). bubblewrap gives it an empty file system with the product repository (writable) and the system, the `vdh` package and its Python packages (read only). Checks, keys, ledger and other products are not mounted, so the kernel and not the prompt keeps them away; it needs no root. Each session goes to `ledger/builder_sessions.jsonl` with a fingerprint of the app and a probe that tries every check file from inside and from outside. The gate compares the fingerprint with the released app. This was made on 20 Dec; no scored run used it.
 
 ## Release gate
 
@@ -79,6 +81,8 @@ It never reads the builder's rows, amount expressions, caps or actions. It write
 - any checkable rule has no check;
 - any check failed;
 - a money check ran fewer than twice;
+- the commit holds a copy of the checks (the checks are compared line by line with every file);
+- `VDH_REQUIRE_BUILDER_SESSION` is on and no sandboxed session left exactly this app;
 - the candidate failed its health check, which validates the program against the live tool list.
 
 Rules of kind reply, operational and success have no decision checks.
@@ -87,7 +91,7 @@ Each decision is appended to `<home>/ledger/gate_decisions.jsonl` (of the scored
 
 ### The gate of a hand-written app
 
-`pipeline/operator.py` uses the same gate. The checks are a separate program, `<checks dir>/<product>/v<n>/acceptance.py`, outside the product repository; a copy is committed with the product. Each run is a process of its own, and gets the files of the named commit, never the working copy.
+`pipeline/operator.py` uses the same gate. The checks are a separate program, `<checks dir>/<product>/v<n>/acceptance.py`, outside the product repository. Up to 19 Dec a copy was also committed with the product, where a builder could read it; the gate now refuses that. Each run is a process of its own, and gets the files of the named commit, never the working copy.
 
 | Where | What it checks | What it does not |
 |---|---|---|
@@ -200,7 +204,7 @@ The `Dockerfile` builds a linux/amd64 image that serves the front door on `$PORT
 ## Known limitations
 
 - A real model has been called only in a connectivity test and two offline interview tests, and the gateway's contract (paths, model ids, cost reporting) is assumed from SDK conventions. See CLAIMS.md.
-- The builder and examiner are separated by code paths and directories, not by the operating system. The checks are run in-process.
+- The barrier between builder and checks holds only for builders started with `vdh builder`; see CLAIMS.md. The generic checks are run in-process.
 - The model does not write application code; products share the harness's engine.
 - The program cannot search a list for a match, use rules about hours or weekdays, or hold a conversation over several turns. Such cases go to a person.
-- No routing changes have been made yet.
+- Two routing changes were made, both for discovery (RESULTS.md). None is between two models.
