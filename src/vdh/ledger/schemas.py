@@ -63,6 +63,7 @@ class ModelCall(Record):
     request_id: str | None = None
     sim_run_id: str | None = None
     model: str
+    served_model: str | None = None  # the id the service says answered; None when it says nothing
     provider: str | None = None
     input_tokens: int = 0
     output_tokens: int = 0
@@ -123,6 +124,11 @@ class Release(Record):
     time: str
     reported: Literal["mark_build_complete", "report_change_live"] | None = None
     reported_at: str | None = None
+    client_name: str | None = None
+    mold_version: int | None = None
+    mold_sha256: str | None = None
+    commit_author: str | None = None  # who wrote the commit
+    pushed_as: str | None = None  # what authenticated the push; a different thing from the author
 
 
 class Switch(Record):
@@ -147,6 +153,23 @@ class RoutingChange(Record):
     after_stage_runs: list[str] = []
 
 
+class GateDecision(Record):
+    schema_: Literal["gate_decision.v1"] = Field("gate_decision.v1", alias="schema")
+    gate_id: str
+    product_id: str
+    version: str
+    commit: str
+    sim_run_id: str | None
+    passed: bool
+    reasons: list[str] = []
+    rules: list[str] = []
+    uncovered_rules: list[str] = []
+    checks_run: int = 0
+    checks_failed: list[str] = []
+    examiner_model: str | None = None
+    builder_model: str | None = None
+
+
 # kind -> (file stem, model). One JSONL file per kind under ledger/.
 KINDS: dict[str, type[Record]] = {
     "stage_runs": StageRun,
@@ -156,4 +179,5 @@ KINDS: dict[str, type[Record]] = {
     "switches": Switch,
     "routing_changes": RoutingChange,
     "conversations": QA,
+    "gate_decisions": GateDecision,
 }

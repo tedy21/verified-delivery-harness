@@ -26,7 +26,9 @@ _SENSITIVE_KEY = re.compile(
 _PATTERNS = [
     re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{8,}"),
     re.compile(r"\bsk-[A-Za-z0-9_-]{12,}"),
-    re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}"),
+    # classic 40-character tokens and the stateless form ghs_<app id>_<jwt>, which contains "_", "-" and "."
+    re.compile(r"(?<![A-Za-z0-9])gh[pousr]_[A-Za-z0-9._-]{20,}"),
+    re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"),  # any signed JWT
     re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}"),
     re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----"),
     re.compile(r"\bv1=[0-9a-fA-F]{32,}"),

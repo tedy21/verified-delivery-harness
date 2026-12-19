@@ -11,6 +11,7 @@ from __future__ import annotations
 from decimal import Decimal
 from enum import Enum
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -64,7 +65,35 @@ class Settings(BaseSettings):
     vdh_repo_url: str | None = None  # reported by describe; the public harness repository
     vdh_host: str = "127.0.0.1"  # bind address for `vdh serve`
 
-    @field_validator("simhours_budget_usd", mode="before")
+    # --- Generic pipeline (Option A). Model ids are not guessed: unset -> the order fails with a clear note. ---
+    vdh_pipeline: str = "generic"  # generic (default) | operator (hand-written app) | halden (the Wednesday reference app, regression fixture)
+    vdh_builder_provider: str = "anthropic"
+    vdh_builder_model: str | None = None
+    vdh_examiner_provider: str = "openai"  # a different family from the builder where the gateway offers one
+    vdh_examiner_model: str | None = None
+    vdh_runtime_provider: str = "anthropic"
+    vdh_runtime_model: str | None = None
+    vdh_max_budget_usd: Decimal = Decimal("3")  # ceiling per run; a smaller budget in the order or sandbox wins
+    vdh_model_interview: bool = False  # keep off: failed both offline tests (checks/interview)
+    vdh_prepared_questions: Path | None = None  # operator pipeline: ask these on a new order, no model (pipeline/prepared.py)
+    vdh_interview_budget_usd: Decimal = Decimal("0.05")  # most one process spends on such interviews
+    vdh_keep_run_secrets: bool = False  # keep an open run's tokens in <home>/run_secrets (0600) across a restart
+    vdh_model_wait_s: int = 0  # how long a new order waits for model access, rereading the settings, before it fails
+    vdh_require_price: bool = False  # true: a model with no price in VDH_MODEL_PRICES is never called
+    vdh_guard_price: str = '["5", "25"]'  # USD per Mtok assumed for models with no known price: only to stop in time
+    vdh_model_prices: str | None = None  # JSON: {"model": ["usd_in_per_mtok", "usd_out_per_mtok"]}
+    vdh_git_remote_mode: str = "single"  # single | base (docs/BLOCKERS.md D17)
+
+    # --- GitHub App for product repositories (release/github_app.py). Off by default; SIMHOURS_GIT_REMOTE wins. ---
+    vdh_github_app_enabled: bool = False
+    vdh_github_org: str | None = None
+    vdh_github_app_client_id: str | None = None
+    vdh_github_installation_id: str | None = None
+    vdh_github_private_key_path: Path | None = None  # the key stays in a file (mode 600) outside the repository
+    vdh_github_repo_private: bool = True  # visibility of the repositories it creates
+    vdh_github_issues_mirror: bool = False  # copy issues/*.md to GitHub Issues after a release; never blocks one
+
+    @field_validator("simhours_budget_usd", "vdh_max_budget_usd", "vdh_interview_budget_usd", mode="before")
     @classmethod
     def _budget_not_float(cls, v: object) -> object:
         # Money is parsed from its string form, never through float.
@@ -105,7 +134,8 @@ class Settings(BaseSettings):
                   self.vdh_relay_key):
             if s is not None and s.get_secret_value():
                 out.append(s.get_secret_value())
-        return out
+        password = urlsplit(self.simhours_git_remote or "").password
+        return out + ([password] if password else [])
 
 
 def safe_segment(value: str) -> str:

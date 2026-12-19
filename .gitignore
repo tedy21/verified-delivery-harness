@@ -17,9 +17,14 @@ __pycache__/
 .venv/
 .pytest_cache/
 *.egg-info/
-# private planning documents: README.md is the only public Markdown file
+# private planning documents stay out; the Final 3 reports are public
 *.md
 !README.md
+!DESIGN.md
+!RELEASES.md
+!RESULTS.md
+!CLAIMS.md
+!checks/**/*.md
 docs/
 CLAUDE.md
 .claude/
