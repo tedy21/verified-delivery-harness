@@ -62,7 +62,7 @@ src/vdh/examiner/, release/    checks, gate, product repository, GitHub App, ver
 src/vdh/models/gateway.py      metered model calls, budget, kill switch
 src/vdh/apps/                  generic runtime and decision engine; the hand-written Halden desk
 conversations/*/mold/          each product's mold, beside the answers it came from
-TRACE.md                       every release from order to deliveries; rules from the person's words to the check
+TRACE.md                       every release from order to deliveries, issues and repository creation code; rules from the person's words to the check; the allergen default apart from the rule it is not backed by; one check, what it covers and misses
 CLAIMS.md RELEASES.md RESULTS.md ledger/ conversations/ deliveries/ products/   submission evidence (products/: git bundles)
 evidence/                      Sim Hours grade records (excerpts of the debriefs)
 checks/larkspur/               Larkspur's checks, examiner, planted bugs, results and start kit

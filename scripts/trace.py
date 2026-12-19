@@ -18,6 +18,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 BEST = "larkspur-pantry-a0e95ca1"
+FIRST_TALK = "conversations/larkspur-pantry-ed7e6979/larkspur-order-1.jsonl"
 RULES = [  # (product whose mold is read, mold version, part of the mold, id, code, tests or checks)
     ("halden-trail-9590e7db", 1, "deliveries", "approval.decided", "src/vdh/apps/refund_desk/app.py `on_approval`; src/vdh/sdk/journal.py `first_sight`, `decide_approval`",
      "tests/unit/test_approval_lifecycle.py"),
@@ -80,6 +81,63 @@ def rule(pid: str, ver: int, part: str, rid: str, code: str, proof: str) -> list
     return [*out, f"- Code: {code}", f"- Proof: {proof}", ""]
 
 
+def line(path: str, needle: str) -> int:
+    return next(i for i, x in enumerate((ROOT / path).read_text().splitlines(), 1) if needle in x)
+
+
+def issues() -> list[str]:
+    """What each Larkspur issue asked for, from the issue files inside the product bundles."""
+    out = ["| Product | Issue | Title | What it says | Run |", "|---|---|---|---|---|"]
+    with tempfile.TemporaryDirectory() as t:
+        for b in sorted((ROOT / "products").glob("*.bundle")):
+            repo = Path(t) / b.stem
+            subprocess.run(["git", "clone", "-q", str(b), str(repo)], check=True)
+            for f in sorted((repo / "issues").glob("ISSUE-*.md")):
+                head, _, rest = f.read_text().partition("\n\n")
+                body = rest.split("\n\n")[1].replace("\n", " ") if "status:" in rest else rest.split("\n\n")[0]
+                run = re.search(r"run: (\S+)", rest.split("\n\n")[0]).group(1)[:8]  # type: ignore[union-attr]
+                out.append(f"| {b.stem} | {f.stem} | {head.lstrip('# ').split(': ', 1)[1]} | {body[:170]} | {run} |")
+    return out
+
+
+def creation() -> list[str]:
+    k, r = "checks/larkspur/kit.py", "src/vdh/release/product_repo.py"
+    return [f"- `{k}:{line(k, 'def make')}` `make()` builds one version for an order.",
+            f"- `{k}:{line(k, 'repo = ProductRepo(')}` creates the repository object under the run's home; `{k}:{line(k, 'repo.init()')}` runs `ProductRepo.init` (`{r}:{line(r, 'def init')}`).",
+            f"- `{k}:{line(k, 'repo.open_issue(')}` opens the issue from the order text, so the issue file is the client's request (`{r}:{line(r, 'def open_issue')}`).",
+            f"- `{k}:{line(k, 'sha = repo.commit(')}` commits with `vdh-harness` as author (`{r}:{line(r, 'def commit')}`). `{r}:{line(r, 'a commit must name its issue')}` refuses a commit without `Issue:` and `Run:` trailers.",
+            "- The first Larkspur product (ed7e6979) was made before the kit existed. Its commits carry the same identity and trailers, but the record does not show which program made the repository."]
+
+
+def defaults() -> list[str]:
+    """The conversation-backed rule and the default handoff beside it, so they are never mixed up."""
+    sheet = yaml.safe_load((ROOT / f"conversations/{BEST}/mold/v2.yaml").read_text())
+    by = {r["id"]: r for r in sheet["rules"]}
+    q43 = next(x for x in rows(FIRST_TALK) if x["qid"] == "larkspur-order-1-q43")
+    a, u = by["allergen"], by["allergen-unknown"]
+    return ["| | `allergen` | `allergen-unknown` |", "|---|---|---|",
+            f"| Text | {a['text']} | {u['text']} |",
+            f"| Conversation entries | {', '.join(a['source_qids'])} | **none**: `source_qids` is empty |",
+            f"| Default | {a['default']} | **{u['default']}**: {u['default_reason']} |",
+            f"| Reason in the mold | {a['reason']} | {u['reason']} |",
+            "| Check (`coverage.json`) | `swaps_and_allergens_q11` | the same check. The q11 in its name refers to the answer that backs `allergen`, not to this default |", "",
+            f"`allergen-unknown` has no answer behind it. I asked for ingredients in `{q43['qid']}` (to {q43['persona_id']}: \"{q43['question']}\") and got only the swap rule back: \"{said(q43['answer'])}\". That answer backs `allergen`, not `allergen-unknown`. The default is awaiting the client's confirmation."]
+
+
+def check_trace() -> list[str]:
+    cov = json.loads((ROOT / "checks/larkspur/coverage.json").read_text())["checks"]
+    names = [c for c, rules in cov.items() if "accounts-approval" in rules]
+    planted = [x for x in (ROOT / "checks/larkspur/results/planted-bugs.txt").read_text().splitlines() if "| accounts-approval |" in x]
+    q30 = next(x for x in rows(FIRST_TALK) if x["qid"] == "larkspur-order-1-q30")
+    return [f"- **Rule `accounts-approval`**, mold v2: \"Refunds of EUR 300.00 or more need Aoife's approval in #accounts before money moves.\" Limit 300.00.",
+            f"- **Words behind it:** `{q30['qid']}`, {q30['persona_id']}: \"{said(q30['answer'])}\"",
+            f"- **Checks that cover it** (`checks/larkspur/coverage.json`): {', '.join(f'`{n}`' for n in names)}.",
+            "- **What the main one does:** sends 299.99 (paid at once) and 300.00 (waits for approval), then sends the approval twice and expects one payment.",
+            f"- **Proof that it reacts:** {planted[0].split(' | ', 2)[2]}",
+            "- **The gate:** it does not run this check. `pipeline/operator.py` `_accept` runs `acceptance.py` twice, each in its own process, on the exported commit. `release/gate.py` `decide` judges the results: every rule covered, nothing failed, money checks run twice. `require_pass` accepts only a decision for that exact product, version and commit.",
+            "- **What it misses:** it uses a fake of the client's services, not a real one. The assistant that wrote the app also wrote the check, so a shared misreading of the rule passes. The mapping in `coverage.json` says a check covers a rule; the planted bugs (22 of 23 caught) are the test of that. Builders could read the check: it is committed in every Larkspur release (checks/larkspur/results/barrier-audit.txt)."]
+
+
 def text() -> str:
     q = {x["qid"]: x for x in rows("conversations/halden-trail-9590e7db/halden/asked.jsonl")}
     decisions = sum(d["kind"] == "approval.decided" for d in rows("deliveries/01a28025-c4af-7576-819c-e1decfe0a9c6.jsonl"))
@@ -97,6 +155,10 @@ def text() -> str:
         "identity, not which program made the repository. The app code in all four was written by an operator with an AI coding assistant.", "",
         "## Chosen rules, from the person's words to the check", "",
         *(x for r in RULES for x in rule(*r)),
+        "## What each Larkspur issue asked for", "", *issues(), "",
+        "## Where the repository, issue and commit are created", "", *creation(), "",
+        "## A rule with conversation behind it, and a default beside it", "", *defaults(), "",
+        "## One check, the rule it covers, and what it misses", "", *check_trace(), "",
         "## The repeated approval webhook, in detail", "",
         "The rule: an approval decision can arrive twice and must be acted on once. In Halden Run 5 the harness asked Sam four times. Only the first of these drew the rule; "
         "the other three answers were about the channel.", "",

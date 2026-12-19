@@ -68,6 +68,51 @@ Sources: ledger/versions.jsonl, releases.jsonl, gate_decisions.jsonl, switches.j
 - Code: app/desk.py, same bundle
 - Proof: `the_price_on_the_order_counts_v1_3`
 
+## What each Larkspur issue asked for
+
+| Product | Issue | Title | What it says | Run |
+|---|---|---|---|---|
+| larkspur-pantry-3a21a02a | ISSUE-0001 | Build the Larkspur Pantry box desk | Customers write to us to skip, pause, cancel, change addresses, swap meals and complain about missing or spoiled items. Build a box desk that handles these tickets end to | 01a28e79 |
+| larkspur-pantry-3a21a02a | ISSUE-0002 | Change order 1 | Two changes from now: refunds for missing items over €20 need Aoife's approval in #accounts (no approval was needed below €300 before), and spoiled items with a photo are | 01a28e79 |
+| larkspur-pantry-a0e95ca1 | ISSUE-0001 | Build the Larkspur Pantry box desk | Customers write to us to skip, pause, cancel, change addresses, swap meals and complain about missing or spoiled items. Build a box desk that handles these tickets end to | 01a28ec1 |
+| larkspur-pantry-a0e95ca1 | ISSUE-0002 | Change order 1 | Two changes from now: refunds for missing items over €20 need Aoife's approval in #accounts (no approval was needed below €300 before), and spoiled items with a photo are | 01a28ec1 |
+| larkspur-pantry-c1a52710 | ISSUE-0001 | Build the Larkspur Pantry box desk | Customers write to us to skip, pause, cancel, change addresses, swap meals and complain about missing or spoiled items. Build a box desk that handles these tickets end to | 01a28df0 |
+| larkspur-pantry-ed7e6979 | ISSUE-0001 | Build the Larkspur Pantry box desk | Customers write to us to skip, pause, cancel, change addresses, swap meals and complain about missing or spoiled items. Build a box desk that handles these tickets end to | 01a288c2 |
+| larkspur-pantry-ed7e6979 | ISSUE-0002 | Live order numbers, bare prices and whole boxes are not read | Found on live tickets of version 1. (1) Live orders are numbered LRO-n, LMO-n, LKO-n and subscription records may not name the customer, so skips, pauses and swaps went t | 01a288c2 |
+| larkspur-pantry-ed7e6979 | ISSUE-0003 | Catching up crowds out new tickets | Re-planning 41 tickets at once sent more calls than the services answer in time; all of them timed out and retried together. | 01a288c2 |
+| larkspur-pantry-ed7e6979 | ISSUE-0004 | Pay the price on the order, not the price a customer states | Live orders list every item with its price; the practice copy did not. Versions 1 to 1.2 paid other amounts: LK-1 12.00 instead of 12.50, LK-5 12.00 for an office box of  | 01a288c2 |
+| larkspur-pantry-ed7e6979 | ISSUE-0005 | Change order: approval over 20, card refunds for spoiled items, earlier Thursday cutoff | Two changes from now: refunds for missing items over €20 need Aoife's approval in #accounts (no approval was needed below €300 before), and spoiled items with a photo are | 01a288c2 |
+
+## Where the repository, issue and commit are created
+
+- `checks/larkspur/kit.py:115` `make()` builds one version for an order.
+- `checks/larkspur/kit.py:118` creates the repository object under the run's home; `checks/larkspur/kit.py:119` runs `ProductRepo.init` (`src/vdh/release/product_repo.py:118`).
+- `checks/larkspur/kit.py:149` opens the issue from the order text, so the issue file is the client's request (`src/vdh/release/product_repo.py:124`).
+- `checks/larkspur/kit.py:151` commits with `vdh-harness` as author (`src/vdh/release/product_repo.py:139`). `src/vdh/release/product_repo.py:144` refuses a commit without `Issue:` and `Run:` trailers.
+- The first Larkspur product (ed7e6979) was made before the kit existed. Its commits carry the same identity and trailers, but the record does not show which program made the repository.
+
+## A rule with conversation behind it, and a default beside it
+
+| | `allergen` | `allergen-unknown` |
+|---|---|---|
+| Text | Never swap a meal into one that contains an allergen the subscription declares; refuse the swap and tell the customer. | If the app cannot tell what a meal contains and the customer declares allergens, a person decides. |
+| Conversation entries | larkspur-order-1-q11, larkspur-order-1-q32 | **none**: `source_qids` is empty |
+| Default | False | **True**: no system lists the ingredients of a meal |
+| Reason in the mold | stated by the person who owns the rule | a wrong guess could hurt someone |
+| Check (`coverage.json`) | `swaps_and_allergens_q11` | the same check. The q11 in its name refers to the answer that backs `allergen`, not to this default |
+
+`allergen-unknown` has no answer behind it. I asked for ingredients in `larkspur-order-1-q43` (to declan: "Which meals contain fish, nuts, gluten, dairy or other allergens?") and got only the swap rule back: "Never swap a meal into one that contains an allergen the subscription declares. If the only swap would, refuse the swap and tell the customer.". That answer backs `allergen`, not `allergen-unknown`. The default is awaiting the client's confirmation.
+
+## One check, the rule it covers, and what it misses
+
+- **Rule `accounts-approval`**, mold v2: "Refunds of EUR 300.00 or more need Aoife's approval in #accounts before money moves." Limit 300.00.
+- **Words behind it:** `larkspur-order-1-q30`, aoife: "Refunds of €300.00 or more need my approval in #accounts before money moves."
+- **Checks that cover it** (`checks/larkspur/coverage.json`): `approval_from_300_euro_q30`, `live_numbers_prices_and_whole_boxes_v1_1`.
+- **What the main one does:** sends 299.99 (paid at once) and 300.00 (waits for approval), then sends the approval twice and expects one payment.
+- **Proof that it reacts:** the limit is 'over 300' instead of '300 or more' | approval_from_300_euro_q30, large_credit_waits_for_aoife_q30, spoiled_limit_after_the_change_v2
+- **The gate:** it does not run this check. `pipeline/operator.py` `_accept` runs `acceptance.py` twice, each in its own process, on the exported commit. `release/gate.py` `decide` judges the results: every rule covered, nothing failed, money checks run twice. `require_pass` accepts only a decision for that exact product, version and commit.
+- **What it misses:** it uses a fake of the client's services, not a real one. The assistant that wrote the app also wrote the check, so a shared misreading of the rule passes. The mapping in `coverage.json` says a check covers a rule; the planted bugs (22 of 23 caught) are the test of that. Builders could read the check: it is committed in every Larkspur release (checks/larkspur/results/barrier-audit.txt).
+
 ## The repeated approval webhook, in detail
 
 The rule: an approval decision can arrive twice and must be acted on once. In Halden Run 5 the harness asked Sam four times. Only the first of these drew the rule; the other three answers were about the channel.

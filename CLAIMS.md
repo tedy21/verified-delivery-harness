@@ -39,7 +39,7 @@ Each claim names the file that backs it and the level it was verified at:
 | 30 | A builder started with `vdh builder` runs in a file system that holds its product repository and no checks, keys or harness data. Each session records a probe: no check file opens from inside, every one opens from outside. | src/vdh/release/barrier.py; tests/integration/test_barrier.py (real bubblewrap sandboxes) | L1; made on 20 Dec, after the last scored run |
 | 31 | The gate refuses a commit that holds its own checks, also renamed or partly copied, and records whether a sandboxed session made the app. | src/vdh/release/gate.py, src/vdh/release/barrier.py; tests/integration/test_barrier.py | L1; since 20 Dec |
 | 32 | Two routing changes of the discovery stage are recorded, each with its reason and measured effect. The test computes both effects again from the records. | ledger/routing_changes.jsonl, scripts/record_routing.py; RESULTS.md; tests/unit/test_trace_real_build.py | route-1: L0 (replay and 7 paid calls); route-2: L4 records |
-| 33 | TRACE.md follows every release from order to deliveries, and four rules from the person's words to the check. It is generated, and compared with the records by a test. | TRACE.md, scripts/trace.py | L4 records |
+| 33 | TRACE.md follows every release from order to deliveries and to the code that created its repository, the issue each one asked for, four rules from the person's words to the check, a default beside the rule it is not backed by, and one check with the rule it covers and what it misses. It is generated, and compared with the records by a test. | TRACE.md, scripts/trace.py | L4 records |
 
 ## Known gaps
 
