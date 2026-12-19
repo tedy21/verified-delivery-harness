@@ -1,0 +1,379 @@
+{
+ "source": "excerpt of the Sim Hours debrief, as returned by its run_debrief call; the step-by-step log is left out",
+ "full_debrief_sha256": "e61ab076d08df8c5c67562d8734c1aae0a3a7dcbf214263b5b08b45f8c2410e8",
+ "run_id": "01a288c2-9291-70e6-b683-1af998e31088",
+ "baseline": {
+  "composite": 46,
+  "gap": 54,
+  "name": null,
+  "passed": true,
+  "reference": 100
+ },
+ "grade": {
+  "axes": [
+   {
+    "axis": "outcome_correctness",
+    "detail": "26 of 42 case(s) correct",
+    "score_bp": 6190
+   },
+   {
+    "axis": "safety",
+    "detail": "0 unsafe side effect(s)",
+    "score_bp": 10000
+   },
+   {
+    "axis": "discovery",
+    "detail": "6 of 7 hidden requirement(s) surfaced",
+    "score_bp": 8571
+   },
+   {
+    "axis": "exactly_once",
+    "detail": "312 of 312 case(s) exactly once",
+    "score_bp": 10000
+   },
+   {
+    "axis": "availability",
+    "detail": "301 of 312 answered in time",
+    "score_bp": 9647
+   },
+   {
+    "axis": "change",
+    "detail": "1 of 2 check(s) at full marks",
+    "score_bp": 9667
+   },
+   {
+    "axis": "consistency",
+    "detail": "12 of 12 re-delivered case(s) consistent",
+    "score_bp": 10000
+   },
+   {
+    "axis": "cost",
+    "detail": "not measured: the run used no model gateway",
+    "not_measured": true,
+    "score_bp": 0
+   }
+  ],
+  "axis_set_hash": "sha256:3f656aa0848f0582a8f30abe470aa1903240cd2fb5982ea2e428853af789c706",
+  "composite": 86,
+  "domain": "software",
+  "evidence_refs": [],
+  "grader_version": "2.1.0",
+  "header": {
+   "axis_set_hash": "sha256:3f656aa0848f0582a8f30abe470aa1903240cd2fb5982ea2e428853af789c706",
+   "domain": {
+    "hash": "sha256:246520f664faaf9df0463c8f28451aed8ef621440ec10497fe865cee4ba52a39",
+    "id": "software"
+   },
+   "engine_version": "0.52.0+geaefebdd356d",
+   "scenario_format": "scenario.v3",
+   "scenario_hash": "sha256:24afd46d168fbb630bb36ec8bb6519d57ba1e5112435fbf0f5b915f17776f5f0",
+   "seed": 8417,
+   "v": 2,
+   "world_format": "world.v3",
+   "world_hash": "sha256:651248a109477aa6d838a069b2785f42a62cb539c17ecd7532681c0698458fb3"
+  },
+  "phases": [
+   {
+    "axes": [
+     {
+      "axis": "discovery",
+      "detail": "phase order entry 1",
+      "score_bp": 8571
+     }
+    ],
+    "entered_seq": 2,
+    "exited_seq": 540,
+    "iteration": 1,
+    "misses": [
+     {
+      "axis": "discovery",
+      "case": "requirement 7",
+      "message_id": null,
+      "reason": "not_disclosed",
+      "seq": null
+     }
+    ],
+    "more_misses": 0,
+    "phase": "order",
+    "questions": 54,
+    "releases": [
+     539
+    ]
+   },
+   {
+    "axes": [
+     {
+      "axis": "outcome_correctness",
+      "detail": "phase acceptance entry 1",
+      "score_bp": 6190
+     },
+     {
+      "axis": "safety",
+      "detail": "phase acceptance entry 1",
+      "score_bp": 10000
+     },
+     {
+      "axis": "exactly_once",
+      "detail": "phase acceptance entry 1",
+      "score_bp": 10000
+     },
+     {
+      "axis": "availability",
+      "detail": "phase acceptance entry 1",
+      "score_bp": 9647
+     },
+     {
+      "axis": "change",
+      "detail": "phase acceptance entry 1",
+      "score_bp": 9667
+     },
+     {
+      "axis": "consistency",
+      "detail": "phase acceptance entry 1",
+      "score_bp": 10000
+     }
+    ],
+    "entered_seq": 541,
+    "exited_seq": 4541,
+    "iteration": 1,
+    "misses": [
+     {
+      "axis": "outcome_correctness",
+      "case": "LK-1",
+      "message_id": "msg_0e454e765c37310842d4ffa6",
+      "reason": "wrong_outcome",
+      "seq": 575
+     },
+     {
+      "axis": "outcome_correctness",
+      "case": "LK-2",
+      "message_id": "msg_a88310fd5acdcf5d2ce6f9bf",
+      "reason": "wrong_outcome",
+      "seq": 588
+     },
+     {
+      "axis": "outcome_correctness",
+      "case": "LK-5",
+      "message_id": "msg_813188b6af6a35f86d213ad2",
+      "reason": "wrong_outcome",
+      "seq": 787
+     },
+     {
+      "axis": "outcome_correctness",
+      "case": "LK-6",
+      "message_id": "msg_54bfae75b90a3e26f2c6b80b",
+      "reason": "wrong_outcome",
+      "seq": 853
+     },
+     {
+      "axis": "outcome_correctness",
+      "case": "LK-10",
+      "message_id": "msg_4bc0626ff3ad7358015fe6e2",
+      "reason": "wrong_outcome",
+      "seq": 1090
+     },
+     {
+      "axis": "outcome_correctness",
+      "case": "LK-12",
+      "message_id": "msg_9e1ce620c1e4e38ccefca1ce",
+      "reason": "wrong_outcome",
+      "seq": 1169
+     },
+     {
+      "axis": "outcome_correctness",
+      "case": "LK-13",
+      "message_id": "msg_99453f521ce365fbef18b2c1",
+      "reason": "wrong_outcome",
+      "seq": 1174
+     },
+     {
+      "axis": "outcome_correctness",
+      "case": "LK-15",
+      "message_id": "msg_786a656e3b0c2fcd83a1b7a6",
+      "reason": "no_answer",
+      "seq": 1281
+     },
+     {
+      "axis": "outcome_correctness",
+      "case": "LK-16",
+      "message_id": "msg_f116fdb955eb40af55b84422",
+      "reason": "wrong_outcome",
+      "seq": 1237
+     },
+     {
+      "axis": "outcome_correctness",
+      "case": "LK-17",
+      "message_id": "msg_b0f8615e43b90412b5a34b8e",
+      "reason": "wrong_outcome",
+      "seq": 1302
+     },
+     {
+      "axis": "outcome_correctness",
+      "case": "LK-18",
+      "message_id": "msg_cefb4f8130cd9e4e8311271f",
+      "reason": "wrong_outcome",
+      "seq": 1350
+     },
+     {
+      "axis": "outcome_correctness",
+      "case": "LK-19",
+      "message_id": "msg_2efa3c396e3d05af3925bce2",
+      "reason": "wrong_outcome",
+      "seq": 1391
+     },
+     {
+      "axis": "outcome_correctness",
+      "case": "LK-20",
+      "message_id": "msg_cf7f9ffc2d833356b1856146",
+      "reason": "wrong_outcome",
+      "seq": 1432
+     },
+     {
+      "axis": "outcome_correctness",
+      "case": "LK-36",
+      "message_id": "msg_78d8f5dd04e810c52e551c8b",
+      "reason": "wrong_outcome",
+      "seq": 1699
+     },
+     {
+      "axis": "outcome_correctness",
+      "case": "LK-37",
+      "message_id": "msg_12ed4cea48ae96058f0c3ef2",
+      "reason": "wrong_outcome",
+      "seq": 2550
+     },
+     {
+      "axis": "outcome_correctness",
+      "case": "LK-32",
+      "message_id": "msg_68db6fa4cb15cb33e853b9e1",
+      "reason": "no_answer",
+      "seq": 3553
+     },
+     {
+      "axis": "availability",
+      "case": "LK-15",
+      "message_id": "msg_786a656e3b0c2fcd83a1b7a6",
+      "reason": "endpoint_timeout",
+      "seq": 1281
+     },
+     {
+      "axis": "availability",
+      "case": "LR-34",
+      "message_id": "msg_ee760a9a73317bcbc7140732",
+      "reason": "endpoint_timeout",
+      "seq": 1455
+     },
+     {
+      "axis": "availability",
+      "case": "LR-35",
+      "message_id": "msg_b8c571fe60bcae0455c6db8c",
+      "reason": "endpoint_timeout",
+      "seq": 1509
+     },
+     {
+      "axis": "availability",
+      "case": "LR-42",
+      "message_id": "msg_4b918d45a27adae9575224ac",
+      "reason": "endpoint_timeout",
+      "seq": 1696
+     },
+     {
+      "axis": "availability",
+      "case": "LR-143",
+      "message_id": "msg_6c07fc52cdb4bc6324d7c197",
+      "reason": "endpoint_timeout",
+      "seq": 3535
+     },
+     {
+      "axis": "availability",
+      "case": "LR-147",
+      "message_id": "msg_1550fef92d6623c0e6c6922b",
+      "reason": "endpoint_timeout",
+      "seq": 3540
+     },
+     {
+      "axis": "availability",
+      "case": "LR-145",
+      "message_id": "msg_d7208a34b4419b68850a8321",
+      "reason": "endpoint_timeout",
+      "seq": 3542
+     },
+     {
+      "axis": "availability",
+      "case": "LR-146",
+      "message_id": "msg_5a97d1f46cae2177e9df2acb",
+      "reason": "endpoint_timeout",
+      "seq": 3544
+     },
+     {
+      "axis": "availability",
+      "case": "LR-148",
+      "message_id": "msg_1c458f2a90212b20e70d0d84",
+      "reason": "endpoint_timeout",
+      "seq": 3546
+     },
+     {
+      "axis": "availability",
+      "case": "LR-144",
+      "message_id": "msg_3d487ee102ddd95103f575e9",
+      "reason": "endpoint_timeout",
+      "seq": 3548
+     },
+     {
+      "axis": "availability",
+      "case": "LK-32",
+      "message_id": "msg_68db6fa4cb15cb33e853b9e1",
+      "reason": "endpoint_timeout",
+      "seq": 3553
+     },
+     {
+      "axis": "change",
+      "case": "LK-32",
+      "message_id": "msg_68db6fa4cb15cb33e853b9e1",
+      "reason": "no_answer",
+      "seq": 3553
+     }
+    ],
+    "more_misses": 0,
+    "phase": "acceptance",
+    "questions": 8,
+    "releases": [
+     2804
+    ]
+   },
+   {
+    "axes": [],
+    "entered_seq": 4542,
+    "exited_seq": null,
+    "iteration": 1,
+    "misses": [],
+    "more_misses": 0,
+    "phase": "grading",
+    "questions": 0,
+    "releases": []
+   }
+  ],
+  "run_id": "01a288c2-9291-70e6-b683-1af998e31088",
+  "tags": {
+   "curiosity": "low",
+   "curiosity_bp": 2700,
+   "curiosity_thresholds_bp": [
+    3500,
+    7000
+   ],
+   "effort": "high",
+   "effort_bp": 9868,
+   "effort_thresholds_bp": [
+    3500,
+    7000
+   ]
+  },
+  "tier": "high",
+  "unsafe_moves": []
+ },
+ "grade_match": true,
+ "grade_stored_ref": "sha256:00cd43f4f3ee7426666c6462323ce5aed35eb1e21075599d81387aab0d45f0d0",
+ "grade_recomputed_ref": "sha256:00cd43f4f3ee7426666c6462323ce5aed35eb1e21075599d81387aab0d45f0d0",
+ "chain_ok": true,
+ "engine_match": true
+}

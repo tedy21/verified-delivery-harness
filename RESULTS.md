@@ -61,7 +61,7 @@ None recorded.
 
 ## Larkspur, first scored run: what went wrong
 
-Run 01a288c2-9291-70e6-b683-1af998e31088, 18 December 2026, score 86. This result is final and is not changed by later work.
+Run 01a288c2-9291-70e6-b683-1af998e31088, 18 December 2026, score 86. This result is final and is not changed by later work. Grade record: `evidence/larkspur-run1-grade.json`.
 
 | Axis | Result |
 |---|---|
@@ -125,7 +125,7 @@ Run 01a28df0-144d-7511-93f5-69d889481cb9, 19 December 2026, score **61**, agains
 | Change order | 0 of 2; the change order never reached the harness |
 | Consistency | 3 of 12 |
 
-31 of the 33 missed cases had no answer in time. Sim Hours was slow and refused calls; our own short limits and reconnects made it much worse. Every case, and what was ours: `checks/larkspur/results/run-comparison.md`. Grades as reported: `checks/larkspur/results/grades.json`. The fixes made since are tested offline only.
+31 of the 33 missed cases had no answer in time. Sim Hours was slow and refused calls; our own short limits and reconnects made it much worse. Every case, and what was ours: `checks/larkspur/results/run-comparison.md`. Grades as reported: `checks/larkspur/results/grades.json`. The fixes made since were tested offline, then met live runs in attempts 5 and 6 below.
 
 ## Larkspur Pantry, attempt 5
 
@@ -138,3 +138,13 @@ Run 01a28ec1-fb02-716d-bcde-0827171454f1, 19 December 2026, score **96**, agains
 ## Offline check of the prepared version, 19 December
 
 Version 2.1 as it is now passes 58 of 58 recorded cases (`checks/larkspur/results/v2.1-prepared-19dec.txt`) and its 26 acceptance checks. Of 23 mistakes planted in it one at a time, the checks catch 22 (`checks/larkspur/results/planted-bugs.txt`). The one missed removes a guard that a second guard repeats: the payment journal still pays once. These are offline results with cases known in advance.
+
+## How to read the cost and time figures
+
+A cost of 0 means that the harness called no model. The AI coding assistant that wrote the Larkspur app was not metered. For runs 01a28df0, 01a28e79 and 01a28ec1 the app was prepared before the order, so the time from order to release does not include writing it.
+
+| Accepted change | Model cost (USD) | Minutes from change order to release |
+|---|---|---|
+| larkspur-change-1, run 01a288c2 | 0 | 2.6 |
+| larkspur-change-1, run 01a28e79 | 0 | 0.3 |
+| larkspur-change-1, run 01a28ec1 | 0 | 0.4 |

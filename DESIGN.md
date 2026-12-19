@@ -70,7 +70,7 @@ It never reads the builder's rows, amount expressions, caps or actions. It write
 - each amount raised by 10%;
 - the approval limit multiplied by 10.
 
-**Where the checks live.** Checks and results are stored under `VDH_CHECKS_DIR` (default `<home>/checks`), outside every product repository. The builder's prompts are built only from the request, the conversation and the tool list. This boundary is enforced by the code paths, **not by the operating system**: both run as the same OS user in one process.
+**Where the checks live.** Checks and results are stored under `VDH_CHECKS_DIR` (default `<home>/checks`), outside every product repository. The builder's prompts are built only from the request, the conversation and the tool list. There is no separate checks repository. For Larkspur, the rule coverage, the examiner, the planted mistakes and the results are in `checks/larkspur/` here; the acceptance checks of each release are in `tests/` of its bundle in `products/`. This boundary is enforced by the code paths, **not by the operating system**: both run as the same OS user in one process.
 
 ## Release gate
 
@@ -96,7 +96,7 @@ Each decision is appended to `<home>/ledger/gate_decisions.jsonl` (of the scored
 | `checks/larkspur/plant_bugs.py`, by hand | whether the acceptance checks notice 23 planted mistakes | mistakes nobody thought of |
 | `Runtime.check_health` | the tools the app needs are offered by the live services | that they answer well |
 
-A release is refused when a check fails in either run, a rule has no check, a named check did not run, the result line is missing or does not add up, or the checks take more than 120 seconds. One assistant wrote the app and its checks, so they are separate programs, not separate minds. The live Larkspur releases were made before the second run, the rule coverage and the gate record existed.
+A release is refused when a check fails in either run, a rule has no check, a named check did not run, the result line is missing or does not add up, or the checks take more than 120 seconds. One assistant wrote the app and its checks, so they are separate programs, not separate minds. The releases of runs 01a288c2 and 01a28df0 were made before the second run, the rule coverage and the gate record existed; those of 01a28e79 and 01a28ec1 went through all three.
 
 ## Product repository and traceability
 
@@ -192,7 +192,7 @@ If the change cannot be built or gated, the held cases go to a person with no mo
 - Calls stop at 90% of the run's budget (the order's or `SIMHOURS_BUDGET_USD`, never above `VDH_MAX_BUDGET_USD`, $3 by default). Calls with no known price count at an assumed price (`VDH_GUARD_PRICE`) for this stop only; it is never reported as a cost. With `VDH_REQUIRE_PRICE=true` such a model is not called at all.
 - With `VDH_MODEL_WAIT_S` set, a new order with no usable model (or none with a known price) stays open and the settings are reread every 30 seconds, so access can be added without a restart. The spending ceiling cannot be changed this way.
 - Kill switch: while `<VDH_HOME>/KILL` exists no model call is made. Live versions keep deciding; facts that need a model go to a person. It covers the whole harness, which serves one open run at a time.
-- Each stage's model, tokens, cost and time go to `ledger/stage_runs.jsonl`. No scored run has written this file: Halden and Larkspur had no model stages, and the operator path records its stages since 19 Dec.
+- Each stage's model, tokens, cost and time go to `ledger/stage_runs.jsonl`. No scored run had a model stage. The operator path records its stages since 19 Dec, so the file holds only runs 01a28e79 and 01a28ec1.
 - `vdh probe-models` checks the builder, examiner and runtime models one at a time.
 
 The `Dockerfile` builds a linux/amd64 image that serves the front door on `$PORT`, keeps working files in `SIMHOURS_WORKDIR`, runs as a non-root user, and stops on SIGTERM.

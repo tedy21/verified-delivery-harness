@@ -62,6 +62,7 @@ src/vdh/models/gateway.py      metered model calls, budget, kill switch
 src/vdh/apps/                  generic runtime and decision engine; the hand-written Halden desk
 conversations/*/mold/          each product's mold, beside the answers it came from
 CLAIMS.md RELEASES.md RESULTS.md ledger/ conversations/ deliveries/ products/   submission evidence (products/: git bundles)
+evidence/                      Sim Hours grade records (excerpts of the debriefs)
 checks/larkspur/               Larkspur's checks, examiner, planted bugs, results and start kit
 mocks/simhours_driver.py       a MOCK of the Sim Hours caller, for local tests only
 mocks/fake_world.py            a MOCK world with fault injection, for local tests only

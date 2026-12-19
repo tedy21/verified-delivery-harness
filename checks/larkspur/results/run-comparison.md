@@ -1,4 +1,6 @@
-# The two scored Larkspur runs, case by case
+# The first two scored Larkspur runs, case by case
+
+Written before attempts 5 (score 80) and 6 (score 96), which are in RESULTS.md.
 
 Run 1 is `01a288c2-9291-70e6-b683-1af998e31088` (18 Dec, score 86). Run 2 is `01a28df0-144d-7511-93f5-69d889481cb9` (19 Dec, score 61, the fourth attempt). Both scores are final and unchanged. Between them, attempt 2 scored 0 because a second relay took the order, and attempt 3 closed without a score.
 
@@ -23,7 +25,7 @@ Sources: `grades.json` (both debriefs), `run-01a28df0-replies.jsonl` (our reply 
 4. Ten tickets that reached us after their deadline were never worked.
 5. Nothing reported that no call got through.
 
-All five are fixed and tested offline (`tests/failure/test_outage.py`). **No live run has tested these fixes.** How many of the 31 cases they would have saved is unknown: tickets that Sim Hours never handed over might still have been lost.
+All five are fixed and tested offline (`tests/failure/test_outage.py`). **When this was written, no live run had tested these fixes.** Attempts 5 and 6 have since used them. How many of the 31 cases they would have saved is unknown: tickets that Sim Hours never handed over might still have been lost.
 
 ## Every case
 
