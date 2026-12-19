@@ -86,7 +86,7 @@ def main(argv: list[str] | None = None) -> int:
                 await fd.pipeline.resume()
             fixes = asyncio.create_task(fd.pipeline.fixes()) if hasattr(fd.pipeline, "fixes") else None  # noqa: F841
             await run_relay(fd, settings.vdh_relay_url, settings.vdh_relay_key.get_secret_value(),  # type: ignore[union-attr]
-                            pollers=settings.vdh_relay_pollers)
+                            pollers=settings.vdh_relay_pollers, watch_run=settings.vdh_relay_stop_after_run)
         try:
             asyncio.run(serve_relay())
         except KeyboardInterrupt:

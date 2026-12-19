@@ -16,16 +16,21 @@ import importlib.util
 import json
 import logging
 import os
+import re
 import subprocess
 import sys
 import time
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 from vdh.config import Settings
 from vdh.ledger.writer import Ledger
-from vdh.pipeline.halden import _save_catalog
+from vdh.pipeline.common import _save_catalog, app_class
+from vdh.release.gate import CheckResult, Gate
 from vdh.release.product_repo import AUTHOR
 from vdh.release.runtime import Runtime
 from vdh.store.db import connect, utcnow
@@ -40,11 +45,14 @@ class OperatorPipeline:
     def __init__(self, settings: Settings, runtime: Runtime, ledger: Ledger, *, client_factory: Any = None) -> None:
         self.settings, self.runtime, self.ledger = settings, runtime, ledger
         self.orders: Any = None
-        self.client_factory = client_factory or (lambda u, t: PooledWorldClient(u, t, timeout_s=6.0, world_idempotency_verified=True))
+        self.client_factory = client_factory or (lambda u, t: PooledWorldClient(u, t, timeout_s=30.0, backoff_s=(2.0, 8.0), world_idempotency_verified=True))
         # The factory door: 30 s for a call, then growing waits (Sim Hours' advice after the outage of 18 Dec). Four quick tries in
-        # two seconds ended an interview that day. The app keeps the short limits, because its answers have a deadline.
+        # two seconds ended an interview that day. The app's client waits 30 s too: with 6 s no call of the 19 Dec shift got through for 35 minutes.
+        # Its answers are still in time, because the delivery service answers `deferred` by itself and lets the app finish.
         self.factory_client = client_factory or (lambda u, t: PooledWorldClient(u, t, timeout_s=30.0, max_attempts=8, backoff_s=(1.0, 20.0),
                                                                                        world_idempotency_verified=True))
+        self.gate = Gate(ledger)
+        self._since: dict[str, str] = {}  # order -> when its present wait for an app began
         self.apps: dict[str, Any] = {}
         self.lives: dict[str, Any] = {}
         self.poll_s = 2.0
@@ -76,6 +84,7 @@ class OperatorPipeline:
         self._start_prepared(order_id, row, world)
         self._start_interview(order_id, row, world)
         end = time.monotonic() + CHANGE_WAIT_S if change else None
+        self._since[order_id] = utcnow()
         while True:
             try:
                 app, ho = await self._candidate(order_id, pid, world, change, end)
@@ -87,6 +96,7 @@ class OperatorPipeline:
                 log.exception("candidate refused", extra={"order_id": order_id})
                 self.orders.set_state(order_id, "building", stage="operator", note=f"candidate refused: {e}"[:900])
         self.orders.set_state(order_id, "deploying", stage="switch")
+        switching = utcnow()
         self.runtime.promote(pid, app.version, order_id=order_id)
         self.apps[pid] = app
         factory = self.factory_client(world["mcp_url"], world["factory_token"])
@@ -98,6 +108,7 @@ class OperatorPipeline:
         else:
             res = await factory.call("mark_build_complete", {"order_id": order_id, "release": release})
         ok = factory_accepted(res)
+        self._stage(row, pid, "switch and report", switching, "ok" if ok else "fail", app.commit)
         self.ledger.append("releases", {"product_id": pid, "version": app.version, "commit": app.commit, "order_id": order_id,
                                         "kind": "change" if change else "new", "sim_run_id": row["run_id"], "gate_id": ho["gate_id"],
                                         "pushed_remote": "", "pushed_verified": False, "time": utcnow(),
@@ -176,8 +187,22 @@ class OperatorPipeline:
         ho = json.loads(f.read_text())
         f.rename(f.with_suffix(f".v{ho['version']}.taken"))
         self.orders.set_state(order_id, "testing", stage="acceptance", note=f"checking v{ho['version']} {ho['commit'][:12]}")
-        folder = await asyncio.to_thread(self._export, pid, str(ho["version"]), ho["commit"])
-        await asyncio.to_thread(self._accept, pid, str(ho["version"]), folder)
+        version, commit = str(ho["version"]), ho["commit"]
+        row = self._row(order_id)
+        self._stage(row, pid, "interview and app (operator)", self._since.get(order_id) or utcnow(), "ok", commit)
+        began = utcnow()
+        try:
+            folder = await asyncio.to_thread(self._export, pid, version, commit)
+            results, rules = await asyncio.to_thread(self._accept, pid, version, folder)
+            problem = None
+        except Exception as e:  # the refusal is recorded like a pass
+            results, rules, problem = getattr(e, "results", []), getattr(e, "rules", ["acceptance"]), e
+        gate = self.gate.decide(product_id=pid, version=version, commit=commit, sim_run_id=row["run_id"], rules=rules, results=results)
+        self._stage(row, pid, "acceptance checks", began, "fail" if problem or not gate.passed else "ok", commit)
+        self._since[order_id] = utcnow()  # a refused version: the next wait starts here, so that no time is counted twice
+        if problem is not None:
+            raise problem
+        self.gate.require_pass(gate.gate_id, product_id=pid, version=version, commit=commit)
         live = await self._live(pid, world)
         covers = tuple(ho.get("covers", [order_id] if change else []))
         app = self._load(pid, str(ho["version"]), ho["commit"], folder, live, covers)
@@ -185,7 +210,7 @@ class OperatorPipeline:
         errors = self.runtime.check_health(pid, app.version, {n: t.input_schema for n, t in live.tools.items()})
         if errors:
             raise RuntimeError("; ".join(errors))
-        ho["gate_id"] = f"operator-{pid}-v{app.version}-{ho['commit'][:12]}"
+        ho["gate_id"] = gate.gate_id
         return app, ho
 
     async def _live(self, pid: str, world: dict[str, Any]) -> Any:
@@ -208,14 +233,63 @@ class OperatorPipeline:
             tmp.rename(out)
         return out
 
-    def _accept(self, pid: str, version: str, folder: Path) -> None:
+    def _stage(self, row: dict[str, Any], pid: str, stage: str, began: str, outcome: str, commit: str | None = None) -> None:
+        """One line in the ledger per stage. No model: a person (with a coding assistant) wrote the app, the harness did the rest."""
+        ended = utcnow()
+        self.ledger.append("stage_runs", {
+            "id": f"stage-{uuid.uuid4().hex[:12]}", "product_id": pid, "order_id": row["order_id"], "sim_run_id": row["run_id"],
+            "stage": stage, "harness": "vdh-operator", "model": None, "reason": "the order brings no model access; no model is called",
+            "started": began, "ended": ended, "outcome": outcome, "commit": commit,
+            "duration_ms": int((datetime.fromisoformat(ended) - datetime.fromisoformat(began)).total_seconds() * 1000)})
+
+    def _accept(self, pid: str, version: str, folder: Path) -> tuple[list[CheckResult], list[str]]:
+        """Run the acceptance checks twice, each time in a process of its own. Gives the results by check, and the rules they must
+        cover: those of coverage.json ({"rules": [...], "checks": {check: [rule, ...]}}) beside the checks, when there is one."""
         checks = (self.settings.vdh_checks_dir or self.settings.home / "checks") / pid / f"v{version}"
-        r = subprocess.run([sys.executable, str(checks / "acceptance.py"), str(folder)], capture_output=True, text=True, timeout=120,
-                           env={"PATH": os.environ.get("PATH", ""), "PYTHONPATH": os.pathsep.join(p for p in sys.path if p)})
-        (checks / "result.txt").write_text(r.stdout + r.stderr[-4000:])
-        if r.returncode != 0:
-            raise RuntimeError("acceptance checks failed: " + " | ".join(x for x in r.stdout.splitlines() if x.startswith("FAIL"))[:600])
-        log.info("acceptance checks passed", extra={"product_id": pid, "version": version, "result": r.stdout.splitlines()[-1]})
+        cov = json.loads((checks / "coverage.json").read_text()) if (checks / "coverage.json").exists() else None
+        rules = list(cov["rules"]) if cov else ["acceptance"]
+        runs: dict[str, list[bool]] = {}
+        text, error = "", ""
+
+        def once(_: int) -> subprocess.CompletedProcess[str] | None:
+            try:
+                return subprocess.run([sys.executable, str(checks / "acceptance.py"), str(folder)], capture_output=True, text=True, timeout=120,
+                                      env={"PATH": os.environ.get("PATH", ""), "PYTHONPATH": os.pathsep.join(p for p in sys.path if p)})
+            except subprocess.TimeoutExpired:
+                return None
+        with ThreadPoolExecutor(2) as two:  # side by side: customers' tickets are held while a change is checked
+            both = list(two.map(once, range(2)))
+        for n, r in enumerate(both):
+            if r is None:
+                error = "acceptance checks did not finish in 120 s"
+                break
+            text += f"--- run {n + 1}\n" + r.stdout + r.stderr[-4000:]
+            passed, failed = ([x.split()[1].rstrip(":") for x in r.stdout.splitlines() if x.startswith(f"{w} ")] for w in ("PASS", "FAIL"))
+            for names, ok in ((passed, True), (failed, False)):
+                for name in names:
+                    runs.setdefault(name, []).append(ok)
+            total = re.findall(r"^(\d+) passed, (\d+) failed$", r.stdout, re.M)
+            if r.returncode != 0:
+                error = "acceptance checks failed: " + " | ".join(x for x in r.stdout.splitlines() if x.startswith("FAIL"))[:600]
+            elif len(total) != 1 or int(total[0][0]) == 0 or int(total[0][1]) or (passed and len(passed) != int(total[0][0])):
+                # an empty, cut off or silent run says nothing about the app; 0 is not a pass
+                error = "acceptance checks incomplete: no believable '<n> passed, 0 failed' line"
+            if error:
+                break
+            if cov and (gone := sorted(set(cov["checks"]) - set(passed))):
+                error = f"acceptance checks incomplete: {', '.join(gone)} did not run"
+                break
+            if not passed:  # checks that only print their total count as one check
+                runs.setdefault("acceptance", []).append(True)
+        (checks / "result.txt").write_text(text + error)
+        results = [CheckResult(name, tuple(cov["checks"].get(name, [])) if cov else ("acceptance",), tuple(ok), money_moving=True)
+                   for name, ok in runs.items()]
+        if error:
+            e = RuntimeError(error)
+            e.results, e.rules = results, rules  # type: ignore[attr-defined]
+            raise e
+        log.info("acceptance checks passed", extra={"product_id": pid, "version": version, "result": total[0]})
+        return results, rules
 
     def _load(self, pid: str, version: str, commit: str, folder: Path, live: Any, covers: tuple[str, ...]) -> Any:
         name = f"product_app_{pid.replace('-', '_')}_v{version}_{commit[:8]}"
@@ -224,7 +298,7 @@ class OperatorPipeline:
         sys.modules[name] = pkg
         spec.loader.exec_module(pkg)  # type: ignore[union-attr]
         desk = importlib.import_module(f"{name}.desk")
-        return desk.BoxDesk(version=version, commit=commit, world=live, product_id=pid, covers_changes=covers,
+        return app_class(desk)(version=version, commit=commit, world=live, product_id=pid, covers_changes=covers,
                             conn=connect(self.settings.product_db_path(pid), "product", shared=True),
                             deadline_s=float(self.settings.vdh_deliver_deadline_s))
 
@@ -253,7 +327,9 @@ class OperatorPipeline:
         try:
             ho = json.loads(f.read_text())
             folder = await asyncio.to_thread(self._export, pid, str(ho["version"]), ho["commit"])
-            await asyncio.to_thread(self._accept, pid, str(ho["version"]), folder)
+            results, rules = await asyncio.to_thread(self._accept, pid, str(ho["version"]), folder)
+            gate = self.gate.decide(product_id=pid, version=str(ho["version"]), commit=ho["commit"], sim_run_id=o["run_id"], rules=rules, results=results)
+            self.gate.require_pass(gate.gate_id, product_id=pid, version=str(ho["version"]), commit=ho["commit"])
             live = await self._live(pid, sec["world"])
             app = self._load(pid, str(ho["version"]), ho["commit"], folder, live, tuple(old.covers_changes))
             self.runtime.register(pid, app, order_id=o["order_id"])
@@ -264,7 +340,7 @@ class OperatorPipeline:
             self.apps[pid] = app
             self.ledger.append("releases", {
                 "product_id": pid, "version": app.version, "commit": app.commit, "order_id": o["order_id"], "kind": "new",
-                "sim_run_id": o["run_id"], "gate_id": f"operator-{pid}-v{app.version}-{ho['commit'][:12]}", "pushed_remote": "",
+                "sim_run_id": o["run_id"], "gate_id": gate.gate_id, "pushed_remote": "",
                 "pushed_verified": False, "time": utcnow(), "commit_author": f"{AUTHOR[0]} <{AUTHOR[1]}>"})
             for n, post in enumerate(ho.get("posts", [])):  # what people must know about mistakes of the replaced version
                 await app._do(f"fix:{app.version}", {"tool": "teamchat_post", "action": f"post:{n}", "args": post})

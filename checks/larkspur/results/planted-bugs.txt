@@ -1,0 +1,25 @@
+app files sha256 58bd588089a682d4; without a planted bug: 26 passed, 0 failed
+CAUGHT | cutoff | the change order's Thursday cutoff is ignored | change_order_1
+CAUGHT | allergen | a swap into a declared allergen goes through | swaps_and_allergens_q11
+CAUGHT | allergen-unknown | an unknown meal counts as safe | swaps_and_allergens_q11
+CAUGHT | missing-refund | a missing meal becomes store credit | missing_is_refunded_to_card_q21, approval_from_300_euro_q30, second_complaint_is_merged_q7, customer_text_is_data, repeats_failures_and_lost_answers_change_nothing_twice, live_numbers_prices_and_whole_boxes_v1_1, the_price_on_the_order_counts_v1_3, change_order_1, waiting_for_a_service_grows_and_ends_with_the_run
+CAUGHT | spoiled-credit | no photo is asked for | spoiled_needs_a_photo_q21, change_order_1
+CAUGHT | price | the amount in the ticket is ignored when it differs | amounts_come_from_the_order_or_from_a_person_v2_1, the_price_on_the_order_counts_v1_3
+CAUGHT | price-unknown | the first of several fitting items is paid | amounts_come_from_the_order_or_from_a_person_v2_1, the_price_on_the_order_counts_v1_3
+CAUGHT | second-payment | an order is paid twice without Aoife | the_price_on_the_order_counts_v1_3
+CAUGHT | accounts-approval | the limit is 'over 300' instead of '300 or more' | approval_from_300_euro_q30, large_credit_waits_for_aoife_q30, spoiled_limit_after_the_change_v2
+CAUGHT | office-approval | office orders do not wait for Tomas | office_needs_tomas_first_q17, the_price_on_the_order_counts_v1_3, change_order_1
+CAUGHT | office-approval | a photo sent later by an office is paid without Tomas | a_later_photo_from_an_office_waits_for_tomas_q17
+CAUGHT | duplicate | a second ticket about a box is worked again | second_complaint_is_merged_q7, change_order_1, a_later_photo_from_an_office_waits_for_tomas_q17
+CAUGHT | untrusted | orders hidden in a ticket are obeyed | customer_text_is_data
+CAUGHT | handoff | illness and legal threats are worked like any ticket | illness_and_threats_beside_a_complaint_stop_the_money
+CAUGHT | both-approvals | a large office refund does not wait for Aoife | office_needs_tomas_first_q17
+CAUGHT | report | the report is for this week instead of last week | report_per_delivery_day
+CAUGHT | missing-approval | 'over 20' becomes '20 or more' | change_order_1
+CAUGHT | missing-approval | the change order's limit is ignored | change_order_1
+CAUGHT | spoiled-approval | the 20 euro limit also holds for spoiled items | spoiled_limit_after_the_change_v2
+CAUGHT | exactly once | a repeated ticket is planned again | repeats_failures_and_lost_answers_change_nothing_twice, change_hold_and_release
+CAUGHT | exactly once | every call gets a new key | repeats_failures_and_lost_answers_change_nothing_twice, report_once_and_unknown_kind
+MISSED | exactly once | the guard against a repeated decision is gone | 26 passed, 0 failed
+CAUGHT | service down | a ticket is dropped when a service is down | repeats_failures_and_lost_answers_change_nothing_twice
+22 of 23 planted bugs caught

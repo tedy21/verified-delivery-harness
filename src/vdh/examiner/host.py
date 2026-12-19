@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from vdh.pipeline.common import app_class
 from vdh.store.db import connect
 from vdh.world.client import CallResult, Outcome, WorldUnavailable
 
@@ -44,7 +45,7 @@ async def main(folder: str, db: str, version: str) -> None:
     sys.path.insert(0, folder)
     sys.stdout = sys.stderr
     world = PipeWorld()
-    app = importlib.import_module("app.desk").BoxDesk(version=version, commit="examined", world=world, product_id="examined",
+    app = app_class(importlib.import_module("app.desk"))(version=version, commit="examined", world=world, product_id="examined",
                                                       conn=connect(Path(db), "product", shared=True))
     app.RETRY_S = 0.02
     reader = asyncio.StreamReader(limit=2**22)

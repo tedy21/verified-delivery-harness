@@ -20,9 +20,8 @@ from __future__ import annotations
 import json
 import logging
 import re
-import subprocess
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from vdh.apps.refund_desk import fields as F
 from vdh.apps.refund_desk.app import RefundDeskApp
@@ -30,6 +29,7 @@ from vdh.config import Settings
 from vdh.ledger.writer import Ledger
 from vdh.mold.store import MoldStore
 from vdh.pipeline.halden_mold import halden_mold_v1, halden_mold_v2, write_brief_evidence
+from vdh.pipeline.common import ClientFactory, _save_catalog, git_commit
 from vdh.release.runtime import Runtime
 from vdh.store.db import connect, utcnow
 from vdh.world.client import Outcome, WorldClient, factory_accepted
@@ -139,26 +139,6 @@ ASK_DEADLINE_S = 60.0  # one slow answer is waited for, not asked again
 
 # Words the brief's change order contains; the prepared v2 mold is used only if all are present.
 CHANGE_MARKERS = [r"45\s*days", r"10\s*%", r"\$?\s*150"]
-
-
-def git_commit(repo: Path) -> tuple[str, bool]:
-    try:
-        sha = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True,
-                             check=True).stdout.strip()
-        dirty = bool(subprocess.run(["git", "-C", str(repo), "status", "--porcelain"], capture_output=True,
-                                    text=True).stdout.strip())
-        return sha, dirty
-    except (OSError, subprocess.CalledProcessError):
-        return "0" * 40, True
-
-
-ClientFactory = Callable[[str, str], Any]  # (mcp_url, token) -> WorldClient-like
-
-
-def _save_catalog(client: Any, path: Path) -> None:
-    """Ask a WorldClient to save its tools/list (with output schemas) as run evidence; others are left alone."""
-    if hasattr(client, "catalog_path"):
-        client.catalog_path = path
 
 
 class HaldenPipeline:

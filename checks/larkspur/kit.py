@@ -28,6 +28,7 @@ FIRST = ROOT / "var/products/larkspur-pantry-ed7e6979/repo"  # the corrected app
 CHECKS = FIRST / "tests/acceptance_v2_1.py"
 MUST = {"cutoffs", "allergen-swap", "missing-item", "spoiled-item", "refund-approval", "office-orders", "duplicate-complaints"}
 CHANGED = {"cutoff", "spoiled-credit", "missing-approval", "spoiled-approval"}  # rules that only the change order brings
+LATER = ("change_order_1", "spoiled_limit_after_the_change_v2")  # checks of those rules
 CHG = 'CHG = "2026-03-10T13:00:00+00:00"'
 
 
@@ -96,11 +97,19 @@ def rules(o: dict[str, Any], version: int, store: MoldStore) -> Mold:
 
 def acceptance(version: int, start: str) -> str:
     src = CHECKS.read_text()
-    if src.count(CHG) != 1 or src.count("@check\nasync def change_order_1()") != 1:
+    if src.count(CHG) != 1 or any(src.count(f"@check\nasync def {f}()") != 1 for f in LATER):
         raise Stop("the acceptance checks are not the ones this kit was written for")
-    if version == 1:  # the only check about rules that do not exist yet; it returns with version 2
-        return src.replace("@check\nasync def change_order_1()", "async def change_order_1()")
+    if version == 1:  # the checks about rules that do not exist yet; they return with version 2
+        for f in LATER:
+            src = src.replace(f"@check\nasync def {f}()", f"async def {f}()")
+        return src
     return src.replace(CHG, f"CHG = {start!r}")
+
+
+def coverage(sheet: Mold, version: int) -> dict[str, Any]:
+    """For the gate: every rule of this version's sheet, and the checks that prove it."""
+    checks = json.loads((Path(__file__).parent / "coverage.json").read_text())["checks"]
+    return {"rules": [r.id for r in sheet.rules], "checks": {c: r for c, r in checks.items() if version > 1 or c not in LATER}}
 
 
 def make(home: Path, o: dict[str, Any], version: int) -> str:
@@ -133,6 +142,7 @@ def make(home: Path, o: dict[str, Any], version: int) -> str:
     checks = home / "checks" / o["pid"] / f"v{version}"
     checks.mkdir(parents=True, exist_ok=True)
     shutil.copy(r / f"tests/acceptance_v{version}.py", checks / "acceptance.py")
+    (checks / "coverage.json").write_text(json.dumps(coverage(store.load(version), version), indent=1))
     run = subprocess.run([sys.executable, str(checks / "acceptance.py"), str(r)], capture_output=True, text=True, timeout=120)
     shutil.rmtree(r / "app/__pycache__", ignore_errors=True)
     if run.returncode:

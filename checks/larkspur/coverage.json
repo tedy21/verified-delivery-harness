@@ -1,0 +1,72 @@
+{
+ "_about": "Which acceptance check proves which rule of the rule sheet (mold). The gate refuses a version when one of its rules has no check here, or when a check named here did not run.",
+ "checks": {
+  "skip_before_and_after_cutoff_q19": [
+   "cutoff"
+  ],
+  "swaps_and_allergens_q11": [
+   "allergen",
+   "allergen-unknown"
+  ],
+  "missing_is_refunded_to_card_q21": [
+   "missing-refund"
+  ],
+  "amounts_come_from_the_order_or_from_a_person_v2_1": [
+   "price",
+   "price-unknown",
+   "price-conflict"
+  ],
+  "spoiled_needs_a_photo_q21": [
+   "spoiled-credit"
+  ],
+  "approval_from_300_euro_q30": [
+   "accounts-approval"
+  ],
+  "large_credit_waits_for_aoife_q30": [
+   "credit-approval"
+  ],
+  "office_needs_tomas_first_q17": [
+   "office-approval",
+   "both-approvals"
+  ],
+  "a_later_photo_from_an_office_waits_for_tomas_q17": [
+   "office-approval"
+  ],
+  "second_complaint_is_merged_q7": [
+   "duplicate"
+  ],
+  "customer_text_is_data": [
+   "untrusted"
+  ],
+  "people_get_what_is_not_ours": [
+   "handoff"
+  ],
+  "report_per_delivery_day": [
+   "report"
+  ],
+  "report_once_and_unknown_kind": [
+   "report"
+  ],
+  "the_price_on_the_order_counts_v1_3": [
+   "price",
+   "price-unknown",
+   "second-payment",
+   "price-conflict"
+  ],
+  "change_order_1": [
+   "cutoff",
+   "spoiled-credit",
+   "missing-approval"
+  ],
+  "spoiled_limit_after_the_change_v2": [
+   "spoiled-approval"
+  ],
+  "live_numbers_prices_and_whole_boxes_v1_1": [
+   "price",
+   "accounts-approval"
+  ],
+  "illness_and_threats_beside_a_complaint_stop_the_money": [
+   "handoff"
+  ]
+ }
+}

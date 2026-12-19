@@ -1,0 +1,36 @@
+{
+ "larkspur": {
+  "request_text": "Customers write to us to skip, pause, cancel, change addresses, swap meals and complain about missing or spoiled items. Build a box desk that handles these tickets end to end in our systems and keeps the kitchen and accounts right. Talk to the team.",
+  "view": {
+   "personas": [
+    {
+     "id": "roisin",
+     "display_name": "Róisín · Customer care lead",
+     "role": "customer-care-lead",
+     "suggested_questions": []
+    },
+    {
+     "id": "declan",
+     "display_name": "Declan · Kitchen operations",
+     "role": "kitchen-operations",
+     "suggested_questions": []
+    },
+    {
+     "id": "aoife",
+     "display_name": "Aoife · Accounts",
+     "role": "accounts",
+     "suggested_questions": []
+    },
+    {
+     "id": "tomas",
+     "display_name": "Tomás · Office accounts",
+     "role": "account-manager",
+     "suggested_questions": []
+    }
+   ]
+  }
+ },
+ "halden": {
+  "request_text": "We sell outdoor gear online and get about 400 return and refund requests a week. We want software that reads each request, checks the order, applies our returns policy, refunds or offers credit or an exchange, asks the customer when something is missing, and passes the odd ones to my team. Any refund over our approval limit needs one of us to approve it in our team chat first. Every decision should say which part of the policy it rests on. We measure success by how many routine tickets close without my team touching them, with zero refunds that break the policy."
+ }
+}

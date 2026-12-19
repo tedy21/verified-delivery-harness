@@ -8,9 +8,10 @@ The default runner is `pipeline/generic.py` (Option A). The hand-written Halden 
 
 There is one process. `frontdoor/server.py` serves Factory contract v1 (`describe`, `submit_order`, `order_status`, `deliver`) over MCP on `$PORT`. Every call is checked against the registration secret: Bearer token plus HMAC, with a freshness window.
 
-- `submit_order` stores the order once per `order_id` and runs the pipeline in the background. World tokens stay in memory only.
+- `submit_order` stores the order once per `order_id` and runs the pipeline in the background. World tokens stay in memory, unless `VDH_KEEP_RUN_SECRETS` is on (the Larkspur start script turns it on): then they are also kept in files only the user can read, so that a restart can go on with an open run.
 - `deliver` stores the first answer for each `request_id` and returns it for any repeat (`traffic/delivery_store.py`).
-- `frontdoor/relay.py` offers the same front door over the Sim Hours relay, for machines without a public address.
+- `frontdoor/relay.py` offers the same front door over the Sim Hours relay, for machines without a public address. A reply without an answer is sent again beside the first one; a slow poll or reply does not close the connection; 429, 502 and 503 are repeated with growing random waits. A delivery that comes after its deadline is answered `rejected` and worked afterwards.
+- `frontdoor/run_watch.py` stops the relay when its run is over: every token has expired or was refused.
 
 ## Discovery, and recording questions and answers
 
@@ -82,7 +83,20 @@ It never reads the builder's rows, amount expressions, caps or actions. It write
 
 Rules of kind reply, operational and success have no decision checks.
 
-Each decision is appended to `ledger/gate_decisions.jsonl` with the product, version, commit, rules, failed checks and both models. `require_pass` accepts only a passing decision for that exact product, version and commit. A refusal opens an issue in the product repository, commits it, and releases nothing.
+Each decision is appended to `<home>/ledger/gate_decisions.jsonl` (no scored run has one yet, see CLAIMS.md) with the product, version, commit, rules, failed checks and both models. `require_pass` accepts only a passing decision for that exact product, version and commit. A refusal opens an issue in the product repository, commits it, and releases nothing.
+
+### The gate of a hand-written app
+
+`pipeline/operator.py` uses the same gate. The checks are a separate program, `<checks dir>/<product>/v<n>/acceptance.py`, outside the product repository; a copy is committed with the product. Each run is a process of its own, and gets the files of the named commit, never the working copy.
+
+| Where | What it checks | What it does not |
+|---|---|---|
+| `acceptance.py`, twice, before each release | the app's behaviour on a fake of the client's services; `coverage.json` ties each rule to a check | real services, load |
+| `checks/larkspur/examine.py`, by hand | recorded live tickets, in another process, judged only by what changed in the client's records | cases nobody has seen |
+| `checks/larkspur/plant_bugs.py`, by hand | whether the acceptance checks notice 23 planted mistakes | mistakes nobody thought of |
+| `Runtime.check_health` | the tools the app needs are offered by the live services | that they answer well |
+
+A release is refused when a check fails in either run, a rule has no check, a named check did not run, the result line is missing or does not add up, or the checks take more than 120 seconds. One assistant wrote the app and its checks, so they are separate programs, not separate minds. The live Larkspur releases were made before the second run, the rule coverage and the gate record existed.
 
 ## Product repository and traceability
 
@@ -159,7 +173,13 @@ An approval is recorded with its exact actions before it is requested. Decision 
 5. The new version is pushed, the live pointer is switched, and `report_change_live` is sent.
 6. The new version serves the held cases.
 
+A request that arrives during the switch is served by the version it found, to the end. This holds inside one process (`tests/unit/test_release_runtime.py`); it is not a blue-green deployment.
+
 If the change cannot be built or gated, the held cases go to a person with no money moved, and the old version keeps serving.
+
+## When the client's services are slow
+
+`world/pool.py` keeps up to six open connections. Opening one has its own 30 seconds and goes on when its caller has given up. `world/client.py` repeats failed calls with growing random waits, never repeats a payment whose answer was lost except with the same key on services known to honour it, and never uses a refused token again. `world/health.py` reports in the log when half of the recent calls fail.
 
 ## Models, cost and the sandbox
 
@@ -172,14 +192,14 @@ If the change cannot be built or gated, the held cases go to a person with no mo
 - Calls stop at 90% of the run's budget (the order's or `SIMHOURS_BUDGET_USD`, never above `VDH_MAX_BUDGET_USD`, $3 by default). Calls with no known price count at an assumed price (`VDH_GUARD_PRICE`) for this stop only; it is never reported as a cost. With `VDH_REQUIRE_PRICE=true` such a model is not called at all.
 - With `VDH_MODEL_WAIT_S` set, a new order with no usable model (or none with a known price) stays open and the settings are reread every 30 seconds, so access can be added without a restart. The spending ceiling cannot be changed this way.
 - Kill switch: while `<VDH_HOME>/KILL` exists no model call is made. Live versions keep deciding; facts that need a model go to a person. It covers the whole harness, which serves one open run at a time.
-- Each stage's model, tokens, cost and time go to `ledger/stage_runs.jsonl`.
+- Each stage's model, tokens, cost and time go to `ledger/stage_runs.jsonl`. No scored run has written this file: Halden and Larkspur had no model stages, and the operator path records its stages since 19 Dec.
 - `vdh probe-models` checks the builder, examiner and runtime models one at a time.
 
 The `Dockerfile` builds a linux/amd64 image that serves the front door on `$PORT`, keeps working files in `SIMHOURS_WORKDIR`, runs as a non-root user, and stops on SIGTERM.
 
 ## Known limitations
 
-- No real model has been called, and the gateway's contract (paths, model ids, cost reporting) is assumed from SDK conventions. See CLAIMS.md.
+- A real model has been called only in a connectivity test and two offline interview tests, and the gateway's contract (paths, model ids, cost reporting) is assumed from SDK conventions. See CLAIMS.md.
 - The builder and examiner are separated by code paths and directories, not by the operating system. The checks are run in-process.
 - The model does not write application code; products share the harness's engine.
 - The program cannot search a list for a match, use rules about hours or weekdays, or hold a conversation over several turns. Such cases go to a person.

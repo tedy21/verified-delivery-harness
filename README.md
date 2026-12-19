@@ -4,7 +4,7 @@ A delivery harness for TRP2 Week 2: it takes a client's request from conversatio
 checked app, and serves that app's live traffic through a front door that implements Sim Hours
 Factory contract v1.
 
-**Status (18 Dec 2026).** The Halden Trail reference run scored 98/100 on Sim Hours (Run 5); that app was written by hand. The pipeline for unfamiliar clients (discovery, mold, build, examiner, gate, push, switch) is built and tested against mock worlds with a scripted model. It has not yet met a real model, a real client or a real GitHub repository. [CLAIMS.md](CLAIMS.md) says what is verified and what is not; [DESIGN.md](DESIGN.md) says how it works.
+**Status (19 Dec 2026).** The Halden Trail reference run scored 98/100 on Sim Hours (Run 5); that app was written by hand. Larkspur Pantry, also a hand-written app, scored 86 and then 61 during an outage ([why](checks/larkspur/results/run-comparison.md)). The pipeline for unfamiliar clients (discovery, mold, build, examiner, gate, push, switch) is built and tested against mock worlds with a scripted model. It has not yet built anything with a real model, for a real client or in a real GitHub repository. [CLAIMS.md](CLAIMS.md) says what is verified and what is not; [DESIGN.md](DESIGN.md) says how it works.
 
 ## How to start
 
@@ -13,7 +13,7 @@ Requirements: Python 3.12, [uv](https://docs.astral.sh/uv/).
 ```bash
 uv sync                  # install
 cp .env.example .env     # optional; every setting has a safe default
-make test                # unit and failure-injection tests
+make test                # the whole test suite, offline
 uv run vdh check-config  # print the loaded settings (secrets shown only as [SET])
 uv run vdh init-db       # create or migrate the harness database under $VDH_HOME
 ```
@@ -40,7 +40,7 @@ Set `VDH_DELIVER_DEADLINE_S` to the scenario's deadline (60 s unless it says oth
 ## Registered coding harnesses and models
 
 - **Coding harnesses: none registered.** `describe` reports an empty list. The pipeline calls models directly and no coding agent writes product code; the model writes the mold and its program (see DESIGN.md).
-- **Models: none fixed, and `describe` reports an empty list.** Each role (builder, examiner, runtime) uses `VDH_<ROLE>_MODEL` when set. Otherwise the harness chooses from the models the order or its gateway lists, and the choice is in the log and `ledger/model_calls.jsonl`. No real model has been used yet.
+- **Models: none fixed, and `describe` reports an empty list.** Each role (builder, examiner, runtime) uses `VDH_<ROLE>_MODEL` when set. Otherwise the harness chooses from the models the order or its gateway lists, and the choice is in the log and `ledger/model_calls.jsonl`. No scored run has used a model.
 
 ## Layout
 
@@ -60,7 +60,9 @@ src/vdh/pipeline/              generic pipeline (discovery, builder, release) an
 src/vdh/examiner/, release/    checks, gate, product repository, GitHub App, version switch
 src/vdh/models/gateway.py      metered model calls, budget, kill switch
 src/vdh/apps/                  generic runtime and decision engine; the hand-written Halden desk
-CLAIMS.md RELEASES.md RESULTS.md ledger/ conversations/ deliveries/   submission evidence
+conversations/*/mold/          each product's mold, beside the answers it came from
+CLAIMS.md RELEASES.md RESULTS.md ledger/ conversations/ deliveries/ products/   submission evidence (products/: git bundles)
+checks/larkspur/               Larkspur's checks, examiner, planted bugs, results and start kit
 mocks/simhours_driver.py       a MOCK of the Sim Hours caller, for local tests only
 mocks/fake_world.py            a MOCK world with fault injection, for local tests only
 tests/unit, tests/failure      unit and crash tests (`pytest -m unit`)
@@ -82,5 +84,5 @@ tests/integration              against our own mocks only (`pytest -m mock_integ
 
 Everything under `src/vdh/`, `mocks/` and `tests/` was written for this project.
 Published techniques the design follows:
-idempotency keys (IETF Idempotency-Key draft), blue-green release (Fowler 2010), holdout checks
+idempotency keys (IETF Idempotency-Key draft), switching between kept versions, after blue-green release (Fowler 2010; here inside one process), holdout checks
 (McCarthy 2026), mutation testing (DeMillo et al. 1978).

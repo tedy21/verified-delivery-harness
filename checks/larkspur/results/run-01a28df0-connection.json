@@ -1,0 +1,24 @@
+{
+ "_about": "Counted from var/attempt-4/logs (not in the repository). The outage window is 11:07:27 to 11:42:03 UTC.",
+ "relay_without_session": {
+  "times": 39,
+  "seconds": 1343
+ },
+ "relay_sessions_ended_in_window": {
+  "HTTP 503": 21,
+  "our poll cut off": 4,
+  "our reply cut off after 8 s": 23,
+  "other": 4
+ },
+ "failed_world_calls_in_window_by_step": {
+  "tools/call": 353,
+  "notifications/initialized": 194,
+  "initialize": 772,
+  "no request made": 1
+ },
+ "world_http_answers_in_window": {
+  "200 OK": 549,
+  "202 Accepted": 355,
+  "500 Internal Server Error": 1
+ }
+}

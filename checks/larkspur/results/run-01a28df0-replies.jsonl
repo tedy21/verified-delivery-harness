@@ -1,0 +1,188 @@
+{"request_id": "LR-1", "received_at": "2026-12-19T11:12:32.756335+00:00", "answered_at": "2026-12-19T11:12:41.769146+00:00", "lag_s": 1.5, "reply": "accepted"}
+{"request_id": "LK-1", "received_at": "2026-12-19T11:12:42.527818+00:00", "answered_at": "2026-12-19T11:12:51.536273+00:00", "lag_s": 1.2, "reply": "duplicate"}
+{"request_id": "LR-2", "received_at": "2026-12-19T11:12:43.612426+00:00", "answered_at": "2026-12-19T11:12:52.619649+00:00", "lag_s": 1.9, "reply": "duplicate"}
+{"request_id": "LK-2", "received_at": "2026-12-19T11:12:56.614924+00:00", "answered_at": "2026-12-19T11:13:05.626012+00:00", "lag_s": 5.2, "reply": "accepted"}
+{"request_id": "LK-3", "received_at": "2026-12-19T11:13:11.052110+00:00", "answered_at": "2026-12-19T11:13:20.061122+00:00", "lag_s": 12.9, "reply": "accepted"}
+{"request_id": "LR-3", "received_at": "2026-12-19T11:13:46.629420+00:00", "answered_at": "2026-12-19T11:13:52.821966+00:00", "lag_s": 51.8, "reply": "accepted"}
+{"request_id": "LM-1", "received_at": "2026-12-19T11:13:47.309407+00:00", "answered_at": "2026-12-19T11:13:56.186037+00:00", "lag_s": 49.1, "reply": "accepted"}
+{"request_id": "LM-2", "received_at": "2026-12-19T11:13:51.016585+00:00", "answered_at": "2026-12-19T11:13:59.089641+00:00", "lag_s": 49.9, "reply": "expired"}
+{"request_id": "LM-3", "received_at": "2026-12-19T11:13:54.572507+00:00", "answered_at": "2026-12-19T11:14:02.128766+00:00", "lag_s": 50.4, "reply": "expired"}
+{"request_id": "LR-4", "received_at": "2026-12-19T11:13:56.765311+00:00", "answered_at": "2026-12-19T11:14:03.447166+00:00", "lag_s": 51.3, "reply": "expired"}
+{"request_id": "LM-4", "received_at": "2026-12-19T11:13:56.921802+00:00", "answered_at": "2026-12-19T11:14:04.949993+00:00", "lag_s": 50.0, "reply": "accepted"}
+{"request_id": "LM-5", "received_at": "2026-12-19T11:14:06.630084+00:00", "answered_at": "2026-12-19T11:14:09.771888+00:00", "lag_s": 54.9, "reply": "expired"}
+{"request_id": "LR-6", "received_at": "2026-12-19T11:14:25.090262+00:00", "answered_at": "2026-12-19T11:14:28.551669+00:00", "lag_s": 54.5, "reply": "not confirmed"}
+{"request_id": "LM-9", "received_at": "2026-12-19T11:14:57.821740+00:00", "answered_at": "2026-12-19T11:14:57.875517+00:00", "lag_s": 57.9, "reply": "not confirmed"}
+{"request_id": "LK-9", "received_at": "2026-12-19T11:15:38.559366+00:00", "answered_at": "2026-12-19T11:15:45.133117+00:00", "lag_s": 51.4, "reply": "expired"}
+{"request_id": "LR-20", "received_at": "2026-12-19T11:17:19.996669+00:00", "answered_at": "2026-12-19T11:17:25.826111+00:00", "lag_s": 52.2, "reply": "not confirmed"}
+{"request_id": "LK-15", "received_at": "2026-12-19T11:17:22.246199+00:00", "answered_at": "2026-12-19T11:17:31.255651+00:00", "lag_s": 48.6, "reply": "not confirmed"}
+{"request_id": "LR-21", "received_at": "2026-12-19T11:17:24.852910+00:00", "answered_at": "2026-12-19T11:17:33.861108+00:00", "lag_s": 45.6, "reply": "not confirmed"}
+{"request_id": "LK-16", "received_at": "2026-12-19T11:17:32.757402+00:00", "answered_at": "2026-12-19T11:17:38.389615+00:00", "lag_s": 52.4, "reply": "expired"}
+{"request_id": "LR-23", "received_at": "2026-12-19T11:17:58.558153+00:00", "answered_at": "2026-12-19T11:18:00.593336+00:00", "lag_s": 56.0, "reply": "not confirmed"}
+{"request_id": "LK-17", "received_at": "2026-12-19T11:18:00.070522+00:00", "answered_at": "2026-12-19T11:18:04.983764+00:00", "lag_s": 53.1, "reply": "expired"}
+{"request_id": "LR-24", "received_at": "2026-12-19T11:18:00.162961+00:00", "answered_at": "2026-12-19T11:18:09.179889+00:00", "lag_s": 45.9, "reply": "expired"}
+{"request_id": "LR-25", "received_at": "2026-12-19T11:18:02.119740+00:00", "answered_at": "2026-12-19T11:18:11.130248+00:00", "lag_s": 45.9, "reply": "expired"}
+{"request_id": "LR-26", "received_at": "2026-12-19T11:18:06.978446+00:00", "answered_at": "2026-12-19T11:18:15.988303+00:00", "lag_s": 36.0, "reply": "accepted"}
+{"request_id": "LK-18", "received_at": "2026-12-19T11:18:24.814044+00:00", "answered_at": "2026-12-19T11:18:33.822558+00:00", "lag_s": 44.4, "reply": "not confirmed"}
+{"request_id": "LR-27", "received_at": "2026-12-19T11:18:32.298492+00:00", "answered_at": "2026-12-19T11:18:41.308796+00:00", "lag_s": 42.9, "reply": "not confirmed"}
+{"request_id": "LR-37", "received_at": "2026-12-19T11:20:39.728280+00:00", "answered_at": "2026-12-19T11:20:44.721204+00:00", "lag_s": 53.0, "reply": "not confirmed"}
+{"request_id": "LR-38", "received_at": "2026-12-19T11:20:40.617945+00:00", "answered_at": "2026-12-19T11:20:49.627921+00:00", "lag_s": 42.8, "reply": "not confirmed"}
+{"request_id": "LR-39", "received_at": "2026-12-19T11:20:45.367678+00:00", "answered_at": "2026-12-19T11:20:54.377264+00:00", "lag_s": 35.8, "reply": "not confirmed"}
+{"request_id": "LR-40", "received_at": "2026-12-19T11:20:46.662403+00:00", "answered_at": "2026-12-19T11:20:55.672401+00:00", "lag_s": 35.8, "reply": "not confirmed"}
+{"request_id": "LR-46", "received_at": "2026-12-19T11:22:20.358175+00:00", "answered_at": "2026-12-19T11:22:29.194563+00:00", "lag_s": 49.2, "reply": "not confirmed"}
+{"request_id": "LR-47", "received_at": "2026-12-19T11:22:27.300810+00:00", "answered_at": "2026-12-19T11:22:36.309660+00:00", "lag_s": 43.9, "reply": "not confirmed"}
+{"request_id": "LR-66", "received_at": "2026-12-19T11:26:19.688329+00:00", "answered_at": "2026-12-19T11:26:24.172061+00:00", "lag_s": 53.5, "reply": "accepted"}
+{"request_id": "LR-67", "received_at": "2026-12-19T11:26:20.249484+00:00", "answered_at": "2026-12-19T11:26:29.270366+00:00", "lag_s": 42.4, "reply": "not confirmed"}
+{"request_id": "LR-68", "received_at": "2026-12-19T11:26:20.966313+00:00", "answered_at": "2026-12-19T11:26:29.986531+00:00", "lag_s": 31.6, "reply": "not confirmed"}
+{"request_id": "LR-69", "received_at": "2026-12-19T11:26:21.619352+00:00", "answered_at": "2026-12-19T11:26:30.627186+00:00", "lag_s": 20.3, "reply": "accepted"}
+{"request_id": "LR-70", "received_at": "2026-12-19T11:26:21.857052+00:00", "answered_at": "2026-12-19T11:26:30.863260+00:00", "lag_s": 20.3, "reply": "accepted"}
+{"request_id": "LR-71", "received_at": "2026-12-19T11:26:25.351028+00:00", "answered_at": "2026-12-19T11:26:34.359509+00:00", "lag_s": 9.2, "reply": "accepted"}
+{"request_id": "LR-72", "received_at": "2026-12-19T11:27:03.427673+00:00", "answered_at": "2026-12-19T11:27:12.437353+00:00", "lag_s": 27.4, "reply": "not confirmed"}
+{"request_id": "LK-37", "received_at": "2026-12-19T11:27:52.362710+00:00", "answered_at": "2026-12-19T11:28:01.370914+00:00", "lag_s": 43.5, "reply": "not confirmed"}
+{"request_id": "LR-75", "received_at": "2026-12-19T11:28:03.711427+00:00", "answered_at": "2026-12-19T11:28:09.013368+00:00", "lag_s": 52.7, "reply": "not confirmed"}
+{"request_id": "LR-79", "received_at": "2026-12-19T11:28:48.460142+00:00", "answered_at": "2026-12-19T11:28:55.762443+00:00", "lag_s": 50.7, "reply": "not confirmed"}
+{"request_id": "LR-80", "received_at": "2026-12-19T11:28:49.747781+00:00", "answered_at": "2026-12-19T11:28:58.755884+00:00", "lag_s": 40.3, "reply": "not confirmed"}
+{"request_id": "LR-85", "received_at": "2026-12-19T11:29:56.871790+00:00", "answered_at": "2026-12-19T11:30:05.770361+00:00", "lag_s": 49.1, "reply": "not confirmed"}
+{"request_id": "LR-86", "received_at": "2026-12-19T11:29:58.095577+00:00", "answered_at": "2026-12-19T11:30:07.104925+00:00", "lag_s": 38.7, "reply": "not confirmed"}
+{"request_id": "LR-87", "received_at": "2026-12-19T11:29:58.330103+00:00", "answered_at": "2026-12-19T11:30:07.338846+00:00", "lag_s": 27.2, "reply": "not confirmed"}
+{"request_id": "LR-90", "received_at": "2026-12-19T11:30:58.474509+00:00", "answered_at": "2026-12-19T11:31:04.584985+00:00", "lag_s": 51.9, "reply": "not confirmed"}
+{"request_id": "LR-99", "received_at": "2026-12-19T11:32:42.131856+00:00", "answered_at": "2026-12-19T11:32:51.108336+00:00", "lag_s": 49.0, "reply": "not confirmed"}
+{"request_id": "LR-100", "received_at": "2026-12-19T11:32:46.959493+00:00", "answered_at": "2026-12-19T11:32:55.968318+00:00", "lag_s": 41.7, "reply": "not confirmed"}
+{"request_id": "LK-25", "received_at": "2026-12-19T11:32:52.280315+00:00", "answered_at": "2026-12-19T11:33:01.289840+00:00", "lag_s": 41.5, "reply": "not confirmed"}
+{"request_id": "LR-112", "received_at": "2026-12-19T11:35:20.937711+00:00", "answered_at": "2026-12-19T11:35:25.207553+00:00", "lag_s": 53.7, "reply": "not confirmed"}
+{"request_id": "LR-113", "received_at": "2026-12-19T11:35:21.595926+00:00", "answered_at": "2026-12-19T11:35:30.603223+00:00", "lag_s": 42.5, "reply": "not confirmed"}
+{"request_id": "LR-114", "received_at": "2026-12-19T11:35:24.039960+00:00", "answered_at": "2026-12-19T11:35:33.049914+00:00", "lag_s": 32.7, "reply": "not confirmed"}
+{"request_id": "LK-29", "received_at": "2026-12-19T11:35:24.175783+00:00", "answered_at": "2026-12-19T11:35:33.186250+00:00", "lag_s": 23.1, "reply": "not confirmed"}
+{"request_id": "LR-121", "received_at": "2026-12-19T11:37:09.558588+00:00", "answered_at": "2026-12-19T11:37:13.117124+00:00", "lag_s": 54.4, "reply": "not confirmed"}
+{"request_id": "LR-122", "received_at": "2026-12-19T11:37:11.538994+00:00", "answered_at": "2026-12-19T11:37:20.548988+00:00", "lag_s": 46.0, "reply": "not confirmed"}
+{"request_id": "LR-124", "received_at": "2026-12-19T11:37:46.858244+00:00", "answered_at": "2026-12-19T11:37:53.735673+00:00", "lag_s": 51.1, "reply": "not confirmed"}
+{"request_id": "LR-125", "received_at": "2026-12-19T11:37:47.031242+00:00", "answered_at": "2026-12-19T11:37:56.053653+00:00", "lag_s": 46.0, "reply": "accepted"}
+{"request_id": "LR-126", "received_at": "2026-12-19T11:37:48.925464+00:00", "answered_at": "2026-12-19T11:37:57.948780+00:00", "lag_s": 36.2, "reply": "not confirmed"}
+{"request_id": "LK-30", "received_at": "2026-12-19T11:37:49.814765+00:00", "answered_at": "2026-12-19T11:37:58.825141+00:00", "lag_s": 34.4, "reply": "not confirmed"}
+{"request_id": "LR-127", "received_at": "2026-12-19T11:37:51.406798+00:00", "answered_at": "2026-12-19T11:38:00.416816+00:00", "lag_s": 27.0, "reply": "not confirmed"}
+{"request_id": "LR-128", "received_at": "2026-12-19T11:37:52.420728+00:00", "answered_at": "2026-12-19T11:38:01.429525+00:00", "lag_s": 16.2, "reply": "not confirmed"}
+{"request_id": "LR-129", "received_at": "2026-12-19T11:37:59.220972+00:00", "answered_at": "2026-12-19T11:38:08.228676+00:00", "lag_s": 11.3, "reply": "not confirmed"}
+{"request_id": "LR-134", "received_at": "2026-12-19T11:39:44.429966+00:00", "answered_at": "2026-12-19T11:39:44.684294+00:00", "lag_s": 57.7, "reply": "expired"}
+{"request_id": "LR-135", "received_at": "2026-12-19T11:39:44.700313+00:00", "answered_at": "2026-12-19T11:39:53.718941+00:00", "lag_s": 46.5, "reply": "accepted"}
+{"request_id": "LR-136", "received_at": "2026-12-19T11:39:44.762774+00:00", "answered_at": "2026-12-19T11:39:53.785070+00:00", "lag_s": 34.3, "reply": "accepted"}
+{"request_id": "LR-137", "received_at": "2026-12-19T11:39:45.583986+00:00", "answered_at": "2026-12-19T11:39:54.606110+00:00", "lag_s": 23.4, "reply": "accepted"}
+{"request_id": "LK-31", "received_at": "2026-12-19T11:39:46.321896+00:00", "answered_at": "2026-12-19T11:39:55.330717+00:00", "lag_s": 15.9, "reply": "accepted"}
+{"request_id": "LR-138", "received_at": "2026-12-19T11:39:46.354956+00:00", "answered_at": "2026-12-19T11:39:55.363265+00:00", "lag_s": 12.8, "reply": "accepted"}
+{"request_id": "LR-139", "received_at": "2026-12-19T11:39:50.078515+00:00", "answered_at": "2026-12-19T11:39:59.089319+00:00", "lag_s": 2.6, "reply": "accepted"}
+{"request_id": "LR-140", "received_at": "2026-12-19T11:39:58.989216+00:00", "answered_at": "2026-12-19T11:40:07.999024+00:00", "lag_s": 0.2, "reply": "accepted"}
+{"request_id": "LR-141", "received_at": "2026-12-19T11:40:10.868586+00:00", "answered_at": "2026-12-19T11:40:19.880214+00:00", "lag_s": 0.4, "reply": "accepted"}
+{"request_id": "LR-142", "received_at": "2026-12-19T11:40:26.330027+00:00", "answered_at": "2026-12-19T11:40:35.339272+00:00", "lag_s": 0.9, "reply": "accepted"}
+{"request_id": "LR-143", "received_at": "2026-12-19T11:40:38.610255+00:00", "answered_at": "2026-12-19T11:40:47.618212+00:00", "lag_s": 1.1, "reply": "accepted"}
+{"request_id": "LR-144", "received_at": "2026-12-19T11:40:48.788083+00:00", "answered_at": "2026-12-19T11:40:57.798512+00:00", "lag_s": 0.7, "reply": "accepted"}
+{"request_id": "LR-145", "received_at": "2026-12-19T11:41:02.760425+00:00", "answered_at": "2026-12-19T11:41:11.771036+00:00", "lag_s": 1.2, "reply": "accepted"}
+{"request_id": "LR-146", "received_at": "2026-12-19T11:41:12.887075+00:00", "answered_at": "2026-12-19T11:41:21.895901+00:00", "lag_s": 1.1, "reply": "accepted"}
+{"request_id": "LR-147", "received_at": "2026-12-19T11:41:24.068413+00:00", "answered_at": "2026-12-19T11:41:33.078029+00:00", "lag_s": 0.5, "reply": "accepted"}
+{"request_id": "LR-148", "received_at": "2026-12-19T11:44:23.284839+00:00", "answered_at": "2026-12-19T11:44:36.441003+00:00", "lag_s": 0.3, "reply": "duplicate"}
+{"request_id": "LR-149", "received_at": "2026-12-19T11:45:27.769987+00:00", "answered_at": "2026-12-19T11:45:36.779096+00:00", "lag_s": 34.1, "reply": "accepted"}
+{"request_id": "LK-32", "received_at": "2026-12-19T11:45:28.552392+00:00", "answered_at": "2026-12-19T11:45:37.561225+00:00", "lag_s": 33.6, "reply": "accepted"}
+{"request_id": "LR-150", "received_at": "2026-12-19T11:45:29.259859+00:00", "answered_at": "2026-12-19T11:45:38.268575+00:00", "lag_s": 22.5, "reply": "accepted"}
+{"request_id": "LR-151", "received_at": "2026-12-19T11:45:29.808919+00:00", "answered_at": "2026-12-19T11:45:38.818182+00:00", "lag_s": 12.7, "reply": "accepted"}
+{"request_id": "LR-152", "received_at": "2026-12-19T11:45:30.290136+00:00", "answered_at": "2026-12-19T11:45:39.298546+00:00", "lag_s": 1.5, "reply": "accepted"}
+{"request_id": "LR-153", "received_at": "2026-12-19T11:45:40.651407+00:00", "answered_at": "2026-12-19T11:45:49.662180+00:00", "lag_s": 0.2, "reply": "accepted"}
+{"request_id": "LR-154", "received_at": "2026-12-19T11:45:52.478950+00:00", "answered_at": "2026-12-19T11:46:01.487856+00:00", "lag_s": 0.4, "reply": "accepted"}
+{"request_id": "LR-155", "received_at": "2026-12-19T11:46:07.624782+00:00", "answered_at": "2026-12-19T11:46:16.635138+00:00", "lag_s": 3.8, "reply": "accepted"}
+{"request_id": "LR-156", "received_at": "2026-12-19T11:46:20.019046+00:00", "answered_at": "2026-12-19T11:46:29.026180+00:00", "lag_s": 4.6, "reply": "accepted"}
+{"request_id": "LR-157", "received_at": "2026-12-19T11:46:36.618088+00:00", "answered_at": "2026-12-19T11:46:45.625433+00:00", "lag_s": 9.5, "reply": "accepted"}
+{"request_id": "LR-158", "received_at": "2026-12-19T11:46:42.906558+00:00", "answered_at": "2026-12-19T11:46:51.913999+00:00", "lag_s": 4.1, "reply": "accepted"}
+{"request_id": "LR-159", "received_at": "2026-12-19T11:46:50.985565+00:00", "answered_at": "2026-12-19T11:46:59.993090+00:00", "lag_s": 0.5, "reply": "accepted"}
+{"request_id": "LR-160", "received_at": "2026-12-19T11:47:04.101164+00:00", "answered_at": "2026-12-19T11:47:13.108472+00:00", "lag_s": 0.6, "reply": "accepted"}
+{"request_id": "LW-1", "received_at": "2026-12-19T11:47:09.455707+00:00", "answered_at": "2026-12-19T11:47:18.475931+00:00", "lag_s": 0.3, "reply": "accepted"}
+{"request_id": "LK-33", "received_at": "2026-12-19T11:47:09.475710+00:00", "answered_at": "2026-12-19T11:47:18.490319+00:00", "lag_s": 0.3, "reply": "accepted"}
+{"request_id": "LW-2", "received_at": "2026-12-19T11:47:13.479690+00:00", "answered_at": "2026-12-19T11:47:22.501074+00:00", "lag_s": 1.5, "reply": "accepted"}
+{"request_id": "LR-161", "received_at": "2026-12-19T11:47:16.847816+00:00", "answered_at": "2026-12-19T11:47:25.856194+00:00", "lag_s": 2.2, "reply": "accepted"}
+{"request_id": "LW-3", "received_at": "2026-12-19T11:47:16.873109+00:00", "answered_at": "2026-12-19T11:47:25.879580+00:00", "lag_s": 1.9, "reply": "accepted"}
+{"request_id": "LW-4", "received_at": "2026-12-19T11:47:21.369335+00:00", "answered_at": "2026-12-19T11:47:30.378017+00:00", "lag_s": 1.9, "reply": "accepted"}
+{"request_id": "LW-5", "received_at": "2026-12-19T11:47:26.384179+00:00", "answered_at": "2026-12-19T11:47:35.390020+00:00", "lag_s": 5.6, "reply": "accepted"}
+{"request_id": "LW-6", "received_at": "2026-12-19T11:47:42.421275+00:00", "answered_at": "2026-12-19T11:47:51.442562+00:00", "lag_s": 18.7, "reply": "accepted"}
+{"request_id": "LR-162", "received_at": "2026-12-19T11:47:42.446875+00:00", "answered_at": "2026-12-19T11:47:51.486242+00:00", "lag_s": 16.1, "reply": "accepted"}
+{"request_id": "LW-7", "received_at": "2026-12-19T11:47:44.400506+00:00", "answered_at": "2026-12-19T11:47:53.422231+00:00", "lag_s": 17.7, "reply": "accepted"}
+{"request_id": "LW-8", "received_at": "2026-12-19T11:47:46.447699+00:00", "answered_at": "2026-12-19T11:47:55.469302+00:00", "lag_s": 16.9, "reply": "accepted"}
+{"request_id": "LW-9", "received_at": "2026-12-19T11:47:48.416237+00:00", "answered_at": "2026-12-19T11:47:57.437161+00:00", "lag_s": 15.9, "reply": "duplicate"}
+{"request_id": "LR-163", "received_at": "2026-12-19T11:47:50.663913+00:00", "answered_at": "2026-12-19T11:47:59.682868+00:00", "lag_s": 12.6, "reply": "accepted"}
+{"request_id": "LW-10", "received_at": "2026-12-19T11:47:50.851741+00:00", "answered_at": "2026-12-19T11:47:59.871297+00:00", "lag_s": 9.3, "reply": "accepted"}
+{"request_id": "LW-12", "received_at": "2026-12-19T11:47:52.389764+00:00", "answered_at": "2026-12-19T11:48:01.410830+00:00", "lag_s": 10.8, "reply": "accepted"}
+{"request_id": "LW-11", "received_at": "2026-12-19T11:47:52.398533+00:00", "answered_at": "2026-12-19T11:48:01.435557+00:00", "lag_s": 10.8, "reply": "accepted"}
+{"request_id": "LW-13", "received_at": "2026-12-19T11:47:56.438202+00:00", "answered_at": "2026-12-19T11:48:05.447117+00:00", "lag_s": 12.2, "reply": "accepted"}
+{"request_id": "LR-164", "received_at": "2026-12-19T11:47:58.155873+00:00", "answered_at": "2026-12-19T11:48:07.163328+00:00", "lag_s": 12.2, "reply": "accepted"}
+{"request_id": "LW-16", "received_at": "2026-12-19T11:48:22.705904+00:00", "answered_at": "2026-12-19T11:48:31.727425+00:00", "lag_s": 21.5, "reply": "accepted"}
+{"request_id": "LR-165", "received_at": "2026-12-19T11:48:26.524524+00:00", "answered_at": "2026-12-19T11:48:36.149344+00:00", "lag_s": 25.0, "reply": "accepted"}
+{"request_id": "LR-166", "received_at": "2026-12-19T11:48:26.942453+00:00", "answered_at": "2026-12-19T11:48:36.166635+00:00", "lag_s": 13.7, "reply": "accepted"}
+{"request_id": "LK-39", "received_at": "2026-12-19T11:48:30.112860+00:00", "answered_at": "2026-12-19T11:48:39.134691+00:00", "lag_s": 14.1, "reply": "accepted"}
+{"request_id": "LW-17", "received_at": "2026-12-19T11:48:30.381368+00:00", "answered_at": "2026-12-19T11:48:39.402650+00:00", "lag_s": 9.4, "reply": "accepted"}
+{"request_id": "LW-14", "received_at": "2026-12-19T11:48:31.576891+00:00", "answered_at": "2026-12-19T11:48:40.596773+00:00", "lag_s": 35.8, "reply": "accepted"}
+{"request_id": "LW-15", "received_at": "2026-12-19T11:48:31.881768+00:00", "answered_at": "2026-12-19T11:48:40.903194+00:00", "lag_s": 35.2, "reply": "accepted"}
+{"request_id": "LW-18", "received_at": "2026-12-19T11:48:33.864468+00:00", "answered_at": "2026-12-19T11:48:42.885341+00:00", "lag_s": 12.9, "reply": "accepted"}
+{"request_id": "LW-19", "received_at": "2026-12-19T11:48:36.875256+00:00", "answered_at": "2026-12-19T11:48:46.176338+00:00", "lag_s": 15.1, "reply": "accepted"}
+{"request_id": "LW-20", "received_at": "2026-12-19T11:48:37.139880+00:00", "answered_at": "2026-12-19T11:48:46.198869+00:00", "lag_s": 15.3, "reply": "accepted"}
+{"request_id": "LW-21", "received_at": "2026-12-19T11:48:39.194122+00:00", "answered_at": "2026-12-19T11:48:48.213302+00:00", "lag_s": 16.5, "reply": "accepted"}
+{"request_id": "LR-167", "received_at": "2026-12-19T11:48:39.212481+00:00", "answered_at": "2026-12-19T11:48:48.242224+00:00", "lag_s": 14.3, "reply": "accepted"}
+{"request_id": "LW-22", "received_at": "2026-12-19T11:48:40.143464+00:00", "answered_at": "2026-12-19T11:48:49.161941+00:00", "lag_s": 6.4, "reply": "accepted"}
+{"request_id": "LR-168", "received_at": "2026-12-19T11:48:40.257707+00:00", "answered_at": "2026-12-19T11:48:49.288816+00:00", "lag_s": 3.7, "reply": "accepted"}
+{"request_id": "LW-23", "received_at": "2026-12-19T11:48:42.687904+00:00", "answered_at": "2026-12-19T11:48:51.708728+00:00", "lag_s": 1.3, "reply": "accepted"}
+{"request_id": "LW-24", "received_at": "2026-12-19T11:48:43.793880+00:00", "answered_at": "2026-12-19T11:48:52.812950+00:00", "lag_s": 2.0, "reply": "accepted"}
+{"request_id": "LW-25", "received_at": "2026-12-19T11:48:45.293520+00:00", "answered_at": "2026-12-19T11:48:54.820300+00:00", "lag_s": 3.2, "reply": "accepted"}
+{"request_id": "LW-26", "received_at": "2026-12-19T11:48:47.279600+00:00", "answered_at": "2026-12-19T11:48:56.299469+00:00", "lag_s": 2.4, "reply": "accepted"}
+{"request_id": "LW-27", "received_at": "2026-12-19T11:48:48.773009+00:00", "answered_at": "2026-12-19T11:48:57.783637+00:00", "lag_s": 1.0, "reply": "accepted"}
+{"request_id": "LW-28", "received_at": "2026-12-19T11:48:48.786792+00:00", "answered_at": "2026-12-19T11:48:57.794278+00:00", "lag_s": 1.0, "reply": "accepted"}
+{"request_id": "LR-169", "received_at": "2026-12-19T11:48:50.791882+00:00", "answered_at": "2026-12-19T11:48:59.799251+00:00", "lag_s": 2.5, "reply": "accepted"}
+{"request_id": "LW-29", "received_at": "2026-12-19T11:48:50.928259+00:00", "answered_at": "2026-12-19T11:48:59.936032+00:00", "lag_s": 1.6, "reply": "accepted"}
+{"request_id": "LR-170", "received_at": "2026-12-19T11:49:02.736452+00:00", "answered_at": "2026-12-19T11:49:11.744686+00:00", "lag_s": 2.7, "reply": "accepted"}
+{"request_id": "LR-171", "received_at": "2026-12-19T11:49:11.945244+00:00", "answered_at": "2026-12-19T11:49:22.572849+00:00", "lag_s": 0.3, "reply": "accepted"}
+{"request_id": "LK-34", "received_at": "2026-12-19T11:49:23.013450+00:00", "answered_at": "2026-12-19T11:49:28.053281+00:00", "lag_s": 0.2, "reply": "accepted"}
+{"request_id": "LR-172", "received_at": "2026-12-19T11:49:23.542568+00:00", "answered_at": "2026-12-19T11:49:31.995869+00:00", "lag_s": 0.1, "reply": "accepted"}
+{"request_id": "LR-173", "received_at": "2026-12-19T11:51:08.862876+00:00", "answered_at": "2026-12-19T11:51:17.870919+00:00", "lag_s": 0.3, "reply": "accepted"}
+{"request_id": "LR-174", "received_at": "2026-12-19T11:51:15.684777+00:00", "answered_at": "2026-12-19T11:51:24.692383+00:00", "lag_s": 0.3, "reply": "accepted"}
+{"request_id": "LR-175", "received_at": "2026-12-19T11:51:26.708430+00:00", "answered_at": "2026-12-19T11:51:35.716710+00:00", "lag_s": 0.1, "reply": "accepted"}
+{"request_id": "LR-176", "received_at": "2026-12-19T11:51:39.301890+00:00", "answered_at": "2026-12-19T11:51:48.310387+00:00", "lag_s": 1.1, "reply": "accepted"}
+{"request_id": "LR-177", "received_at": "2026-12-19T11:51:50.144543+00:00", "answered_at": "2026-12-19T11:51:59.153038+00:00", "lag_s": 0.2, "reply": "accepted"}
+{"request_id": "LK-35", "received_at": "2026-12-19T11:51:58.857437+00:00", "answered_at": "2026-12-19T11:52:07.865039+00:00", "lag_s": 1.2, "reply": "duplicate"}
+{"request_id": "LR-178", "received_at": "2026-12-19T11:52:03.847975+00:00", "answered_at": "2026-12-19T11:52:12.856253+00:00", "lag_s": 2.0, "reply": "duplicate"}
+{"request_id": "LR-179", "received_at": "2026-12-19T11:52:15.248673+00:00", "answered_at": "2026-12-19T11:52:24.256242+00:00", "lag_s": 2.0, "reply": "duplicate"}
+{"request_id": "LR-182", "received_at": "2026-12-19T11:52:53.316728+00:00", "answered_at": "2026-12-19T11:53:02.324424+00:00", "lag_s": 0.1, "reply": "accepted"}
+{"request_id": "LR-183", "received_at": "2026-12-19T11:53:00.839131+00:00", "answered_at": "2026-12-19T11:53:08.016212+00:00", "lag_s": 0.1, "reply": "accepted"}
+{"request_id": "LR-180", "received_at": "2026-12-19T11:53:00.857030+00:00", "answered_at": "2026-12-19T11:53:09.912592+00:00", "lag_s": 35.9, "reply": "accepted"}
+{"request_id": "LR-181", "received_at": "2026-12-19T11:53:11.870763+00:00", "answered_at": "2026-12-19T11:53:20.877929+00:00", "lag_s": 35.3, "reply": "accepted"}
+{"request_id": "LK-40", "received_at": "2026-12-19T11:53:14.429378+00:00", "answered_at": "2026-12-19T11:53:23.437799+00:00", "lag_s": 0.2, "reply": "accepted"}
+{"request_id": "LR-184", "received_at": "2026-12-19T11:54:01.140743+00:00", "answered_at": "2026-12-19T11:54:10.150443+00:00", "lag_s": 0.2, "reply": "accepted"}
+{"request_id": "LR-185", "received_at": "2026-12-19T11:54:38.740013+00:00", "answered_at": "2026-12-19T11:54:47.748411+00:00", "lag_s": 0.8, "reply": "accepted"}
+{"request_id": "LR-186", "received_at": "2026-12-19T11:54:45.305918+00:00", "answered_at": "2026-12-19T11:54:50.933468+00:00", "lag_s": 1.3, "reply": "accepted"}
+{"request_id": "LR-187", "received_at": "2026-12-19T11:55:03.676649+00:00", "answered_at": "2026-12-19T11:55:13.942916+00:00", "lag_s": 0.8, "reply": "accepted"}
+{"request_id": "LR-188", "received_at": "2026-12-19T11:55:33.691452+00:00", "answered_at": "2026-12-19T11:55:35.841751+00:00", "lag_s": 0.5, "reply": "accepted"}
+{"request_id": "LR-189", "received_at": "2026-12-19T11:55:42.089268+00:00", "answered_at": "2026-12-19T11:55:51.096909+00:00", "lag_s": 0.3, "reply": "accepted"}
+{"request_id": "LR-190", "received_at": "2026-12-19T11:55:49.503312+00:00", "answered_at": "2026-12-19T11:55:55.422524+00:00", "lag_s": 0.1, "reply": "accepted"}
+{"request_id": "LR-191", "received_at": "2026-12-19T11:56:54.826357+00:00", "answered_at": "2026-12-19T11:56:59.197601+00:00", "lag_s": 0.1, "reply": "accepted"}
+{"request_id": "LR-192", "received_at": "2026-12-19T11:57:21.210965+00:00", "answered_at": "2026-12-19T11:57:25.408357+00:00", "lag_s": 0.2, "reply": "accepted"}
+{"request_id": "LR-193", "received_at": "2026-12-19T11:57:31.082374+00:00", "answered_at": "2026-12-19T11:57:32.780962+00:00", "lag_s": 0.2, "reply": "accepted"}
+{"request_id": "LR-194", "received_at": "2026-12-19T11:57:41.657805+00:00", "answered_at": "2026-12-19T11:57:43.904173+00:00", "lag_s": 0.1, "reply": "accepted"}
+{"request_id": "LR-195", "received_at": "2026-12-19T11:57:53.772135+00:00", "answered_at": "2026-12-19T11:57:57.193214+00:00", "lag_s": 0.4, "reply": "accepted"}
+{"request_id": "LR-196", "received_at": "2026-12-19T11:58:05.107237+00:00", "answered_at": "2026-12-19T11:58:07.531441+00:00", "lag_s": 0.1, "reply": "accepted"}
+{"request_id": "LR-197", "received_at": "2026-12-19T11:58:16.606733+00:00", "answered_at": "2026-12-19T11:58:19.782473+00:00", "lag_s": 0.1, "reply": "accepted"}
+{"request_id": "LR-198", "received_at": "2026-12-19T11:58:28.690641+00:00", "answered_at": "2026-12-19T11:58:32.248480+00:00", "lag_s": 0.4, "reply": "accepted"}
+{"request_id": "LR-199", "received_at": "2026-12-19T11:58:39.948140+00:00", "answered_at": "2026-12-19T11:58:42.311038+00:00", "lag_s": 0.1, "reply": "accepted"}
+{"request_id": "LR-200", "received_at": "2026-12-19T11:58:52.139380+00:00", "answered_at": "2026-12-19T11:58:54.403783+00:00", "lag_s": 0.6, "reply": "accepted"}
+{"request_id": "again-LK-1", "received_at": "2026-12-19T12:00:06.277968+00:00", "answered_at": "2026-12-19T12:00:06.280201+00:00", "lag_s": 0.4, "reply": "accepted"}
+{"request_id": "again-LK-2", "received_at": "2026-12-19T12:00:07.517952+00:00", "answered_at": "2026-12-19T12:00:07.520806+00:00", "lag_s": 0.9, "reply": "accepted"}
+{"request_id": "again-LK-4", "received_at": "2026-12-19T12:00:08.882128+00:00", "answered_at": "2026-12-19T12:00:17.890563+00:00", "lag_s": 0.7, "reply": "accepted"}
+{"request_id": "again-LK-10", "received_at": "2026-12-19T12:00:10.375670+00:00", "answered_at": "2026-12-19T12:00:22.158864+00:00", "lag_s": 0.6, "reply": "accepted"}
+{"request_id": "again-LK-11", "received_at": "2026-12-19T12:00:11.706609+00:00", "answered_at": "2026-12-19T12:00:22.822162+00:00", "lag_s": 0.8, "reply": "accepted"}
+{"request_id": "again-LK-13", "received_at": "2026-12-19T12:00:12.837026+00:00", "answered_at": "2026-12-19T12:00:23.480805+00:00", "lag_s": 1.1, "reply": "accepted"}
+{"request_id": "again-LK-18", "received_at": "2026-12-19T12:00:19.395070+00:00", "answered_at": "2026-12-19T12:00:19.397852+00:00", "lag_s": 0.3, "reply": "accepted"}
+{"request_id": "again-LK-21", "received_at": "2026-12-19T12:01:23.180512+00:00", "answered_at": "2026-12-19T12:01:29.024945+00:00", "lag_s": 0.8, "reply": "accepted"}
+{"request_id": "again-LR-30", "received_at": "2026-12-19T12:01:24.935784+00:00", "answered_at": "2026-12-19T12:01:29.435805+00:00", "lag_s": 0.2, "reply": "accepted"}
+{"request_id": "again-LK-22", "received_at": "2026-12-19T12:01:24.975162+00:00", "answered_at": "2026-12-19T12:01:29.433688+00:00", "lag_s": 0.8, "reply": "accepted"}
+{"request_id": "again-LR-77", "received_at": "2026-12-19T12:01:25.359907+00:00", "answered_at": "2026-12-19T12:01:28.435671+00:00", "lag_s": 0.6, "reply": "accepted"}
+{"request_id": "again-LW-5", "received_at": "2026-12-19T12:02:06.167735+00:00", "answered_at": "2026-12-19T12:02:06.170997+00:00", "lag_s": 0.4, "reply": "accepted"}
+{"request_id": "LR-5", "received_at": "2026-12-19T11:14:17.676535+00:00", "answered_at": null, "lag_s": null, "reply": "arrived after its deadline, not worked"}
+{"request_id": "LK-5", "received_at": "2026-12-19T11:14:33.076221+00:00", "answered_at": null, "lag_s": null, "reply": "arrived after its deadline, not worked"}
+{"request_id": "LK-6", "received_at": "2026-12-19T11:14:52.930052+00:00", "answered_at": null, "lag_s": null, "reply": "arrived after its deadline, not worked"}
+{"request_id": "LR-8", "received_at": "2026-12-19T11:14:58.734274+00:00", "answered_at": null, "lag_s": null, "reply": "arrived after its deadline, not worked"}
+{"request_id": "LR-12", "received_at": "2026-12-19T11:15:46.862122+00:00", "answered_at": null, "lag_s": null, "reply": "arrived after its deadline, not worked"}
+{"request_id": "LR-16", "received_at": "2026-12-19T11:16:38.628961+00:00", "answered_at": null, "lag_s": null, "reply": "arrived after its deadline, not worked"}
+{"request_id": "LR-19", "received_at": "2026-12-19T11:17:16.279785+00:00", "answered_at": null, "lag_s": null, "reply": "arrived after its deadline, not worked"}
+{"request_id": "LR-31", "received_at": "2026-12-19T11:19:38.866311+00:00", "answered_at": null, "lag_s": null, "reply": "arrived after its deadline, not worked"}
+{"request_id": "LR-61", "received_at": "2026-12-19T11:25:26.812311+00:00", "answered_at": null, "lag_s": null, "reply": "arrived after its deadline, not worked"}
+{"request_id": "LR-78", "received_at": "2026-12-19T11:28:48.256744+00:00", "answered_at": null, "lag_s": null, "reply": "arrived after its deadline, not worked"}

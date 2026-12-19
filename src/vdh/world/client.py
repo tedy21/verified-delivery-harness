@@ -30,6 +30,7 @@ both paths are handled.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
 import random
@@ -45,7 +46,14 @@ import jsonschema
 from mcp import ClientSession
 from mcp.client.streamable_http import streamablehttp_client
 
+from vdh.world.health import HEALTH
+
 log = logging.getLogger("vdh.world")
+REFUSED_TOKENS: set[str] = set()  # fingerprints of tokens the world answered with 401: the run ended or the token expired
+
+
+def fingerprint(url: str, token: str) -> str:
+    return hashlib.sha256(f"{url} {token}".encode()).hexdigest()[:16]
 
 IDEMPOTENCY_FIELD = "idempotency_key"
 
@@ -390,6 +398,8 @@ class WorldClient:
     async def _with_retries(self, label: str, fn: Any, *, write: bool, idempotency_key: str | None = None,
                             deadline_s: float | None = None, count: bool = False, once: bool = False) -> Any:
         end = time.monotonic() + (deadline_s if deadline_s is not None else self.timeout_s * self.max_attempts)
+        if fingerprint(self.mcp_url, self._token) in REFUSED_TOKENS:  # nothing is sent again with a token that was refused
+            raise WorldAuthError(f"{label}: this token was refused before (the run has ended or the token expired)")
         delay, longest = self.backoff_s
         outcome = None
         for attempt in range(1, (1 if once else self.max_attempts) + 1):
@@ -400,6 +410,7 @@ class WorldClient:
             timed_out = False
             try:
                 res = await self._session_call(fn, exchanges, remaining if once else min(self.timeout_s, remaining))
+                HEALTH.record(True)
                 return (res, attempt) if count else res
             except TimeoutError:
                 timed_out = True
@@ -409,7 +420,10 @@ class WorldClient:
             log.warning("world call failed", extra={"tool": label, "attempt": attempt, "outcome": outcome.value,
                                                     "detail": detail})
             if outcome is Outcome.AUTH:
+                if any(e.status == 401 for e in exchanges):
+                    REFUSED_TOKENS.add(fingerprint(self.mcp_url, self._token))
                 raise WorldAuthError(f"{label}: {detail}")
+            HEALTH.record(False)
             if outcome is Outcome.AMBIGUOUS and write and not self.world_idempotency_verified:
                 raise AmbiguousOutcome(label, idempotency_key or "", detail)
             if once:

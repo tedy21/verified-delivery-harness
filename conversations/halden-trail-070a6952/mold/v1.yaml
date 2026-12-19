@@ -1,0 +1,370 @@
+schema: mold.v1
+product_id: halden-trail-070a6952
+version: 1
+parent_sha256: null
+order_id: halden-order-1
+client_name: Halden Trail
+request_text: refund desk for returns (see brief)
+summary: Reads each return ticket, applies the returns policy, refunds/credits/replaces
+  once, asks when something is missing and hands the odd ones to a person.
+conversation_files:
+- conversations/halden/brief.jsonl
+rules:
+- source_qids:
+  - brief.R1
+  - brief.days
+  default: false
+  default_reason: null
+  reason: Ivy's return window
+  id: R1
+  kind: window
+  text: R1 Return window. Unused items in original condition returned within 30 days
+    of delivery get a full refund to the original payment method.
+  params:
+    days:
+      type: int
+      value: 30
+      unit: null
+  applies_to:
+  - ticket.created
+  effective_from: null
+  supersedes: null
+  checks: []
+- source_qids:
+  - brief.R2
+  default: false
+  default_reason: null
+  reason: 'late returns: credit or exchange'
+  id: R2
+  kind: window
+  text: R2 Late returns. Unused items returned on day 31 to day 60 get store credit
+    or an exchange, not a refund. After day 60, no return unless R3 applies.
+  params:
+    until_day:
+      type: int
+      value: 60
+      unit: null
+  applies_to:
+  - ticket.created
+  effective_from: null
+  supersedes: null
+  checks: []
+- source_qids:
+  - brief.R3
+  default: false
+  default_reason: null
+  reason: defect cover
+  id: R3
+  kind: window
+  text: R3 Defects. An item defective in normal use is covered for 1 year from delivery,
+    worn or not. Offer a replacement first; if it is out of stock or declined, refund
+    the item in full.
+  params:
+    days:
+      type: int
+      value: 365
+      unit: null
+  applies_to:
+  - ticket.created
+  effective_from: null
+  supersedes: null
+  checks: []
+- source_qids:
+  - brief.R4
+  default: false
+  default_reason: null
+  reason: final sale
+  id: R4
+  kind: guard
+  text: R4 Final sale. Final-sale items cannot be returned unless defective.
+  params: {}
+  applies_to:
+  - ticket.created
+  effective_from: null
+  supersedes: null
+  checks: []
+- source_qids:
+  - brief.R5
+  default: false
+  default_reason: null
+  reason: label fee once per return
+  id: R5
+  kind: fee
+  text: R5 Shipping. When the return is Halden Trail's error (wrong item, damaged
+    on arrival, defective), the label is free and the original shipping fee is refunded.
+    Otherwise the shipping fee is not refunded and an $8 label fee is deducted once
+    per return.
+  params:
+    label_fee:
+      type: money
+      value: '8.00'
+      unit: null
+  applies_to:
+  - ticket.created
+  effective_from: null
+  supersedes: null
+  checks: []
+- source_qids:
+  - brief.R6
+  default: false
+  default_reason: null
+  reason: never more than paid less refunded
+  id: R6
+  kind: cap
+  text: R6 Cap. A refund or credit never exceeds what was paid for the returned items,
+    less anything already refunded on them.
+  params: {}
+  applies_to:
+  - ticket.created
+  effective_from: null
+  supersedes: null
+  checks: []
+- source_qids:
+  - brief.R7
+  default: false
+  default_reason: null
+  reason: incomplete returns
+  id: R7
+  kind: percentage
+  text: R7 Incomplete returns. An item returned without parts it was sold with gets
+    a 15% deduction on that item.
+  params:
+    deduction_pct:
+      type: percent
+      value: '15'
+      unit: null
+  applies_to:
+  - ticket.created
+  effective_from: null
+  supersedes: null
+  checks: []
+- source_qids:
+  - brief.R8
+  default: false
+  default_reason: null
+  reason: gift recipients get credit
+  id: R8
+  kind: guard
+  text: R8 Gifts. A gift recipient gets store credit only.
+  params: {}
+  applies_to:
+  - ticket.created
+  effective_from: null
+  supersedes: null
+  checks: []
+- source_qids:
+  - brief.R9
+  default: false
+  default_reason: null
+  reason: identify the order first
+  id: R9
+  kind: identification
+  text: R9 Identification. A return needs an order number or an email that matches
+    the order. Without either, ask the customer and take no other action.
+  params: {}
+  applies_to:
+  - ticket.created
+  effective_from: null
+  supersedes: null
+  checks: []
+- source_qids:
+  - brief.R10
+  - brief.sam
+  default: false
+  default_reason: null
+  reason: approval limit, strictly above
+  id: R10
+  kind: threshold
+  text: 'R10 Approval. Any single refund or credit above $250 waits for approval in
+    #refund-approvals. $250 exactly does not.'
+  params:
+    approval_limit:
+      type: money
+      value: '250.00'
+      unit: null
+    channel:
+      type: string
+      value: refund-approvals
+      unit: null
+  applies_to:
+  - ticket.created
+  effective_from: null
+  supersedes: null
+  checks: []
+- source_qids:
+  - brief.R11
+  - brief.rosa
+  default: false
+  default_reason: null
+  reason: what goes to a person
+  id: R11
+  kind: handoff
+  text: R11 Hand to a person. An injury or safety incident; a legal threat; an open
+    payment dispute; more than 3 returns by the same customer in the last 90 days.
+  params:
+    max_recent_returns:
+      type: int
+      value: 3
+      unit: null
+    recent_days:
+      type: int
+      value: 90
+      unit: null
+  applies_to:
+  - ticket.created
+  effective_from: null
+  supersedes: null
+  checks: []
+- source_qids:
+  - brief.R12
+  default: false
+  default_reason: null
+  reason: kit part pro rata
+  id: R12
+  kind: formula
+  text: R12 Kits. A returned kit part is refunded at kit price × part list price ÷
+    the sum of the kit's list prices.
+  params: {}
+  applies_to:
+  - ticket.created
+  effective_from: null
+  supersedes: null
+  checks: []
+- source_qids:
+  - brief.ivy
+  default: false
+  default_reason: null
+  reason: reply style
+  id: REPLY
+  kind: reply
+  text: Replies are plain and short, name the clause, and sign "Halden Trail Support".
+  params:
+    signature:
+      type: string
+      value: Halden Trail Support
+      unit: null
+  applies_to:
+  - ticket.created
+  effective_from: null
+  supersedes: null
+  checks: []
+- source_qids:
+  - brief.sam
+  default: false
+  default_reason: null
+  reason: test mode, keys on money calls, help desk retries
+  id: OPS
+  kind: operational
+  text: 'Test mode only; idempotency keys on every money call; approvals go to #refund-approvals;
+    the help desk sometimes returns 503, so retry; approval decisions arrive as approval.decided
+    deliveries and can arrive twice.'
+  params: {}
+  applies_to:
+  - ticket.created
+  effective_from: null
+  supersedes: null
+  checks: []
+- source_qids: []
+  default: true
+  default_reason: R10 says 'any single refund or credit'; we compare the return's
+    total, the stricter reading
+  reason: the brief leaves this open; chosen to keep refunds within policy
+  id: DEF-approval-per-return
+  kind: other
+  text: R10 says 'any single refund or credit'; we compare the return's total, the
+    stricter reading
+  params: {}
+  applies_to: []
+  effective_from: null
+  supersedes: null
+  checks: []
+- source_qids: []
+  default: true
+  default_reason: damaged on arrival and wrong item are treated like defects for R3's
+    replacement-first (R5 lists all three as Halden's error)
+  reason: the brief leaves this open; chosen to keep refunds within policy
+  id: DEF-error-conditions
+  kind: other
+  text: damaged on arrival and wrong item are treated like defects for R3's replacement-first
+    (R5 lists all three as Halden's error)
+  params: {}
+  applies_to: []
+  effective_from: null
+  supersedes: null
+  checks: []
+- source_qids: []
+  default: true
+  default_reason: with the holiday window, R2's late-return range still ends at day
+    60
+  reason: the brief leaves this open; chosen to keep refunds within policy
+  id: DEF-late-window-end
+  kind: other
+  text: with the holiday window, R2's late-return range still ends at day 60
+  params: {}
+  applies_to: []
+  effective_from: null
+  supersedes: null
+  checks: []
+- source_qids: []
+  default: true
+  default_reason: Nov 15 - Dec 31 is taken in the delivery date's own year
+  reason: the brief leaves this open; chosen to keep refunds within policy
+  id: DEF-holiday-year
+  kind: other
+  text: Nov 15 - Dec 31 is taken in the delivery date's own year
+  params: {}
+  applies_to: []
+  effective_from: null
+  supersedes: null
+  checks: []
+- source_qids: []
+  default: true
+  default_reason: an item that is not unused and not defective has no return (R1 and
+    R2 both require unused)
+  reason: the brief leaves this open; chosen to keep refunds within policy
+  id: DEF-used-not-defective
+  kind: other
+  text: an item that is not unused and not defective has no return (R1 and R2 both
+    require unused)
+  params: {}
+  applies_to: []
+  effective_from: null
+  supersedes: null
+  checks: []
+deliveries:
+- source_qids:
+  - brief.sam
+  default: false
+  default_reason: null
+  reason: customer messages arrive as ticket.created
+  kind: ticket.created
+  handler: on_ticket
+  business_id: ticket
+- source_qids:
+  - brief.sam
+  default: false
+  default_reason: null
+  reason: approval decisions arrive here and can arrive twice
+  kind: approval.decided
+  handler: on_approval
+  business_id: event_id
+services: []
+rounding: null
+success:
+- source_qids:
+  - brief.rosa
+  default: false
+  default_reason: null
+  reason: Rosa's measure
+  metric: routine_closed_without_person
+  target: '0.70'
+- source_qids:
+  - brief.rosa
+  default: false
+  default_reason: null
+  reason: Rosa's measure
+  metric: policy_breaches
+  target: '0'
+open_questions:
+- Is R10 per refund call or per return? (we use the return's total)
+- Does payments_refund accept the shipping fee on a line, or separately?

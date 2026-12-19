@@ -6,7 +6,11 @@ Writes, at the repository root: deliveries/<sim_run_id>.jsonl, ledger/*.jsonl, c
 RELEASES.md, RESULTS.md. Each release commit is checked against git (the harness repo for the Halden reference
 app, the product repo for generic products); a commit that is not found is flagged, never hidden.
 
-    python scripts/gen_evidence.py [--home var] [--out .]
+    python scripts/gen_evidence.py [--home var --home var/attempt-2 --home var/attempt-4] [--out .]
+
+Each Larkspur attempt kept its own folder; several --home are read in that order and nothing of one replaces another's. The
+product repositories are copied to products/<product>.bundle, so that every release commit can be checked:
+git clone products/<product>.bundle
 """
 
 from __future__ import annotations
@@ -60,14 +64,22 @@ def notes(name: str) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--home", default="var")
+    ap.add_argument("--home", action="append")
     ap.add_argument("--out", default=".")
     a = ap.parse_args(argv)
-    home, out = Path(a.home), Path(a.out)
+    homes, out = [Path(h) for h in a.home or ["var"]], Path(a.out)
     harness_repo = Path(__file__).resolve().parents[1]
-    db = sqlite3.connect(f"file:{home / 'harness.db'}?mode=ro", uri=True)
-    db.row_factory = sqlite3.Row
-    orders = [dict(r) for r in db.execute("SELECT * FROM orders ORDER BY created_at")]
+    dbs = []
+    for h in homes:
+        dbs.append(sqlite3.connect(f"file:{h / 'harness.db'}?mode=ro", uri=True))
+        dbs[-1].row_factory = sqlite3.Row
+
+    def rows_of(sql: str) -> list[dict]:
+        return [dict(r) for db in dbs for r in db.execute(sql)]
+
+    def ledger(kind: str) -> list[dict]:
+        return [r for h in homes for r in read_jsonl(h / "ledger" / f"{kind}.jsonl")]
+    orders = rows_of("SELECT * FROM orders ORDER BY created_at")
     run_of = {}
     for o in orders:
         if o["product_id"]:
@@ -77,7 +89,7 @@ def main(argv: list[str] | None = None) -> int:
     ddir = out / "deliveries"
     ddir.mkdir(exist_ok=True)
     per_run: dict[str, list[dict]] = defaultdict(list)
-    for d in db.execute("SELECT * FROM deliveries ORDER BY received_at"):
+    for d in rows_of("SELECT * FROM deliveries ORDER BY received_at"):
         run = run_of.get(d["product_id"])
         if not run or d["product_id"].startswith("check-"):
             continue
@@ -92,26 +104,36 @@ def main(argv: list[str] | None = None) -> int:
     # ledger/ and conversations/
     ldir = out / "ledger"
     ldir.mkdir(exist_ok=True)
-    for p in sorted((home / "ledger").glob("*.jsonl")):
-        shutil.copyfile(p, ldir / p.name)
-    for conv in sorted((home / "products").glob("*/evidence/conversations")):
+    for name in sorted({p.name for h in homes for p in (h / "ledger").glob("*.jsonl")}):
+        (ldir / name).write_bytes(b"".join((h / "ledger" / name).read_bytes() for h in homes if (h / "ledger" / name).exists()))
+    for conv in sorted(c for h in homes for c in (h / "products").glob("*/evidence/conversations")):
         dst = out / "conversations" / conv.parent.parent.name
         if dst.exists():
             shutil.rmtree(dst)
         shutil.copytree(conv, dst)
+        repo = conv.parent.parent / "repo"  # the molds made from these answers, as committed; work in progress is left out
+        own = (repo / ".git").exists()  # the Halden runs had mold files but no product repository
+        for f in _git(repo, "ls-tree", "--name-only", "HEAD", "mold/").splitlines() if own else [f"mold/{p.name}" for p in (repo / "mold").glob("*")]:
+            if Path(f).name.startswith("v") and f.endswith(".yaml"):
+                (dst / "mold").mkdir(exist_ok=True)
+                (dst / f).write_text(_git(repo, "show", f"HEAD:{f}") + "\n" if own else (repo / f).read_text())
 
     # RELEASES.md
     rel_rows = []
-    generic = {r["product_id"] for r in read_jsonl(home / "ledger" / "releases.jsonl")}
+    releases = ledger("releases")
+    generic = {r["product_id"] for r in releases}
     # Halden reference app: every version the runtime registered (orders.release_json misses the v1 releases of
     # runs 4 and 5, whose orders were wrongly marked failed after mark_build_complete; fixed 17 Dec)
-    for v in db.execute("SELECT product_id, version, commit_sha, created_at FROM versions ORDER BY created_at"):
+    for v in rows_of("SELECT product_id, version, commit_sha, created_at FROM versions ORDER BY created_at"):
         if v["product_id"].startswith("check-") or v["product_id"] in generic:
             continue
         rel_rows.append((v["product_id"], v["version"], v["commit_sha"], v["created_at"], run_of.get(v["product_id"], "-"),
                          "halden reference app", "harness repo", commit_exists(harness_repo, v["commit_sha"])))
-    for r in read_jsonl(home / "ledger" / "releases.jsonl"):
-        repo = home / "products" / r["product_id"] / "repo"
+    for r in releases:
+        repo = next(h / "products" / r["product_id"] / "repo" for h in homes if (h / "products" / r["product_id"]).exists())
+        if (repo / ".git").exists():
+            (out / "products").mkdir(exist_ok=True)
+            subprocess.run(["git", "-C", str(repo), "bundle", "create", "-q", str((out / "products" / f"{r['product_id']}.bundle").resolve()), "--all"], check=True)
         rel_rows.append((r["product_id"], r["version"], r["commit"], r["time"], r["sim_run_id"] or "-",
                          f"gate {r['gate_id']}", "product repo" + (" (pushed, verified)" if r["pushed_verified"] else ""),
                          commit_exists(repo, r["commit"])))
@@ -128,9 +150,7 @@ def main(argv: list[str] | None = None) -> int:
     (out / "RELEASES.md").write_text("\n".join(lines) + "\n" + notes("RELEASES.md"))
 
     # RESULTS.md
-    stages = read_jsonl(home / "ledger" / "stage_runs.jsonl")
-    calls = read_jsonl(home / "ledger" / "model_calls.jsonl")
-    routing = read_jsonl(home / "ledger" / "routing_changes.jsonl")
+    stages, calls, routing = ledger("stage_runs"), ledger("model_calls"), ledger("routing_changes")
     agg: dict[tuple, list] = defaultdict(lambda: [0, Decimal(0), 0, 0, 0])
     for s in stages:
         k = (s["product_id"], s["order_id"], s["stage"])
@@ -146,7 +166,18 @@ def main(argv: list[str] | None = None) -> int:
         for (p, o, st), (n, c, ms, ti, to) in agg.items():
             res.append(f"| {p} | {o} | {st} | {n} | {c} | {ms / 1000:.1f} | {ti}/{to} |")
     else:
-        res.append("No stage runs recorded: the Halden reference app was stood up without model stages.")
+        res.append("No stage runs recorded: no scored run used a model stage, and the operator path records its stages only since 19 Dec, "
+                   "after the last run. What the records do hold is the time from each order to its release:")
+    came = {(o["run_id"], o["order_id"].split("@")[0]): o["created_at"] for o in orders}  # a reused order id is kept as <id>@<run>
+    res += ["", "## Time from order to release", "", "| Run | Order | Version | Order received (UTC) | Released (UTC) | Minutes |", "|---|---|---|---|---|---|"]
+    for r in releases:
+        t0 = came.get((r["sim_run_id"], r["order_id"]))
+        if t0:
+            res.append(f"| {r['sim_run_id']} | {r['order_id']} | {r['version']} | {t0[:19]} | {r['time'][:19]} | {_ms({'received_at': t0, 'answered_at': r['time']}) / 60000:.1f} |")
+    res += ["", "Versions 1.1 to 1.3 are repairs during the shift; their time also counts from the first order.", "", "## Model calls", ""]
+    known = [c for c in calls if c.get("cost_usd") is not None]
+    res.append(f"{len(calls)} calls in ledger/model_calls.jsonl, {sum((Decimal(str(c['cost_usd'])) for c in known), Decimal(0))} USD in all"
+               f" ({len(calls) - len(known)} without a known cost). None of them belongs to a delivery or a scored run.")
     per_req: dict[str, Decimal] = defaultdict(Decimal)
     for c in calls:
         if c.get("request_id"):
@@ -157,6 +188,7 @@ def main(argv: list[str] | None = None) -> int:
         cost = sum((per_req.get(r["request_id"], Decimal(0)) for r in rows), Decimal(0))
         res.append(f"- run {run}: {len(rows)} deliveries; median answer {lat[len(lat) // 2] if lat else '-'} ms; "
                    f"model cost {cost} USD ({'no model calls' if not cost else 'from model_calls'}).")
+    res += ["", "The answer time is the harness's own. It does not include the way to and from Sim Hours; see the notes for replies that came too late."]
     res += ["", "## Routing changes", ""]
     res += [f"- {r['stage']}: {r['from']} -> {r['to']}. Reason: {r['reason']}" for r in routing] or ["None recorded."]
     (out / "RESULTS.md").write_text("\n".join(res) + "\n" + notes("RESULTS.md"))

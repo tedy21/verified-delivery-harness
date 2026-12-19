@@ -2,7 +2,12 @@
 
 Seen on 18 Dec: a fresh connection per call cost about 3 s under load, a call on an open one about 0.5 s. Everything that
 decides about retries and lost answers stays in WorldClient: one connection carries one call at a time, its exchanges are
-recorded for that call only, and a connection on which anything went wrong is thrown away."""
+recorded for that call only, and a connection on which a call went wrong is thrown away.
+
+Seen on 19 Dec: opening a connection takes three exchanges. With Sim Hours slow, they did not fit into the time of the call that
+asked for it, so it was cancelled and begun again, hundreds of times, and no call got through for 35 minutes although the server
+kept answering. Opening a connection now has its own time, and goes on when its caller has stopped waiting; the next call uses it.
+A call whose caller has stopped waiting is not sent."""
 
 from __future__ import annotations
 
@@ -18,7 +23,7 @@ from vdh.world.client import WorldClient, _Exchange, _RecordingTransport
 
 
 class PooledWorldClient(WorldClient):
-    SIZE, IDLE_S = 6, 20.0
+    SIZE, IDLE_S, OPEN_S = 6, 20.0, 30.0
 
     def __init__(self, *a: Any, **kw: Any) -> None:
         super().__init__(*a, **kw)
@@ -70,21 +75,25 @@ class PooledWorldClient(WorldClient):
         def factory(headers: dict[str, str] | None = None, timeout: httpx.Timeout | None = None,
                     auth: httpx.Auth | None = None) -> httpx.AsyncClient:
             transports.append(_RecordingTransport(job[1]))
-            return httpx.AsyncClient(transport=transports[-1], headers=headers, timeout=timeout or httpx.Timeout(self.timeout_s),
+            return httpx.AsyncClient(transport=transports[-1], headers=headers, timeout=httpx.Timeout(longest, connect=10.0),
                                      auth=auth, follow_redirects=False)
-        ready = False
+        longest = max(self.timeout_s, self.OPEN_S)
         try:
-            async with streamablehttp_client(self.mcp_url, headers={"Authorization": f"Bearer {self._token}"}, timeout=self.timeout_s,
+            async with streamablehttp_client(self.mcp_url, headers={"Authorization": f"Bearer {self._token}"}, timeout=longest,
                                              httpx_client_factory=factory) as (r, w, _):
-                async with ClientSession(r, w, read_timeout_seconds=timedelta(seconds=self.timeout_s)) as s:
+                async with ClientSession(r, w, read_timeout_seconds=timedelta(seconds=longest)) as s:
+                    async with asyncio.timeout(self.OPEN_S):
+                        await s.initialize()
                     while job is not None:
                         fn, exchanges, deadline, fut = job
+                        if not fut.done() and asyncio.get_running_loop().time() >= deadline:
+                            fut.set_exception(TimeoutError())  # opening took all its time: not sent, and the connection is kept
+                        if fut.done():
+                            job = await self._next()
+                            continue
                         for t in transports:
                             t.log = exchanges
                         async with asyncio.timeout_at(deadline):
-                            if not ready:
-                                await s.initialize()
-                                ready = True
                             res = await fn(s)
                         if not fut.done():
                             fut.set_result(res)

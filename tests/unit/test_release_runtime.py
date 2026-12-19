@@ -74,3 +74,29 @@ async def test_delivery_in_flight_during_a_switch_finishes_on_its_version(rt):
     r1 = await task
     assert (r1["summary"], r2["summary"]) == ("1", "2")
     assert old.served == ["r-1"] and new.served == ["r-2"]
+
+
+def test_requests_during_many_switches_are_each_served_once_by_one_version(rt):
+    """Within this one process. It says nothing about separate processes: there are none."""
+    apps = [FakeApp(str(v), delay=0.002) for v in (1, 2, 3)]
+    for a in apps:
+        rt.register("p", a, order_id="o")
+        rt.check_health("p", a.version, None)
+    rt.promote("p", "1")
+
+    async def ask(n):
+        await asyncio.sleep(n * 0.0002)
+        live = rt.resolve("p")
+        out = await rt.dispatch(live, d(f"r{n}"))
+        return live.version == out["summary"]
+
+    async def go():
+        async def switch():
+            for n in range(30):
+                rt.promote("p", str(n % 3 + 1))
+                await asyncio.sleep(0.001)
+        got, _ = await asyncio.gather(asyncio.gather(*(ask(n) for n in range(200))), switch())
+        return got
+    assert all(asyncio.run(go()))
+    served = [r for a in apps for r in a.served]
+    assert len(served) == len(set(served)) == 200 and sum(bool(a.served) for a in apps) > 1

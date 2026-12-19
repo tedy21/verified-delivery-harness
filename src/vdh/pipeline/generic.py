@@ -34,13 +34,14 @@ from vdh.mold.schema import Mold
 from vdh.mold.store import MoldStore, mold_sha256
 from vdh.pipeline.builder import BuildFailed, Builder, write_product_files
 from vdh.pipeline.discovery import Discoverer
-from vdh.pipeline.halden import ClientFactory, _save_catalog, git_commit
+from vdh.pipeline.common import ClientFactory, _save_catalog, git_commit
 from vdh.release.gate import Gate, GateRefused
 from vdh.release.github_app import github_app_from_settings
 from vdh.release.product_repo import AUTHOR, ProductRepo, PushResult, RepoError, redact
 from vdh.release.runtime import Runtime
 from vdh.store.db import connect, utcnow
-from vdh.world.client import Outcome, WorldClient, factory_accepted
+from vdh.world.client import Outcome, factory_accepted
+from vdh.world.pool import PooledWorldClient
 
 log = logging.getLogger("vdh.pipeline.generic")
 
@@ -62,7 +63,9 @@ class GenericPipeline:
                  repo_root: Path | None = None) -> None:
         self.settings, self.runtime = settings, runtime
         self.orders: Any = None
-        self.client_factory = client_factory or (lambda url, tok: WorldClient(url, tok))
+        # Kept connections and growing waits, for any client (19 Dec). Whether a service honours a repeated key is not known for a new
+        # client, so a payment whose answer was lost is never sent again here (world_idempotency_verified stays off).
+        self.client_factory = client_factory or (lambda url, tok: PooledWorldClient(url, tok, timeout_s=30.0, backoff_s=(2.0, 8.0)))
         self.ledger = ledger or Ledger(settings.ledger_dir)
         self._gateway = gateway  # tests inject one; otherwise built per order from the order or the environment
         self.gate = Gate(self.ledger)

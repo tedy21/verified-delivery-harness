@@ -78,6 +78,7 @@ class Settings(BaseSettings):
     vdh_prepared_questions: Path | None = None  # operator pipeline: ask these on a new order, no model (pipeline/prepared.py)
     vdh_interview_budget_usd: Decimal = Decimal("0.05")  # most one process spends on such interviews
     vdh_keep_run_secrets: bool = False  # keep an open run's tokens in <home>/run_secrets (0600) across a restart
+    vdh_relay_stop_after_run: bool = True  # `vdh relay` ends when the run it served is over (token expired or refused)
     vdh_model_wait_s: int = 0  # how long a new order waits for model access, rereading the settings, before it fails
     vdh_require_price: bool = False  # true: a model with no price in VDH_MODEL_PRICES is never called
     vdh_guard_price: str = '["5", "25"]'  # USD per Mtok assumed for models with no known price: only to stop in time

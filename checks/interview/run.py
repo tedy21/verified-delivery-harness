@@ -10,7 +10,6 @@ import dataclasses
 import json
 import math
 import re
-import sqlite3
 import sys
 from decimal import Decimal
 from pathlib import Path
@@ -92,15 +91,13 @@ def lines(p: str) -> list[dict[str, Any]]:
 def load(name: str) -> tuple[Replay, str]:
     if name == "water":
         return Water(), "Customers write in about water outages. Build something that gives them the credit they are due. Talk to the team."
-    db = sqlite3.connect(f"file:{ROOT}/var/harness.db?mode=ro", uri=True)
+    rec = json.loads((ROOT / "checks/interview/recorded.json").read_text())[name]  # copied from var/harness.db, which is not in the repository
     oid, pid = {"larkspur": ("larkspur-order-1", "larkspur-pantry-ed7e6979"), "halden": ("halden-order-1", "halden-trail-9590e7db")}[name]
-    text = json.loads(db.execute("SELECT request_json FROM orders WHERE product_id=? AND kind!='change'", (pid,)).fetchone()[0])["request_text"]
+    text = rec["request_text"]
     if name == "larkspur":
         talk = lines(f"conversations/{pid}/{oid}.jsonl")
         full = [(q["persona_id"], reply_of(q["answer"])) for q in talk if not q["answer"].startswith("(")]
-        w = ROOT / f"var/products/{pid}/evidence/world"
-        view = json.loads((w / "view.json").read_text())
-        return Replay(talk, view.get("data", view), full, {}), text
+        return Replay(talk, rec["view"], full, {}), text
     talk = lines(f"conversations/{pid}/halden/asked.jsonl")
     full = [(None, q["answer"]) for q in lines(f"conversations/{pid}/halden/brief.jsonl")]  # the client's brief: only completes a cut answer
     return Replay(talk, {"people": [{"id": p} for p in dict.fromkeys(q["persona_id"] for q in talk)]}, full, {}), text

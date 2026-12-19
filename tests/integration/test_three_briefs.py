@@ -21,7 +21,6 @@ from vdh.frontdoor.server import build_app
 from vdh.ledger.writer import Ledger
 from vdh.models.gateway import GatewayConfig, ModelGateway
 from vdh.pipeline.generic import create_generic_front_door
-from vdh.world.client import WorldClient
 
 from tests.integration.test_generic_unknown_client import APP, FACTORY, SECRET, run, wait
 
@@ -38,7 +37,7 @@ def delivered(tmp_path, brief, want="live", mutate=None):
     gw = ModelGateway(GatewayConfig(api_key="sk-test", anthropic_base_url="https://gw.invalid/a",
                                     openai_base_url="https://gw.invalid/o/v1", budget_usd=Decimal("5")), ledger,
                       transport=transport(script))
-    fd = create_generic_front_door(s, client_factory=lambda u, t: WorldClient(u, t, timeout_s=2, max_attempts=2), gateway=gw)
+    fd = create_generic_front_door(s, gateway=gw)  # the client for the services is the real one, as in a live run
     with serve(world.build()) as wurl, serve(build_app(fd)) as furl:
         drv = Driver(furl + "/mcp", SECRET)
         out = run(drv.call("submit_order", {
@@ -165,3 +164,24 @@ def test_nothing_in_the_harness_names_these_clients():
     src = " ".join(p.read_text().lower() for p in Path("src").rglob("*.py"))
     for b in BRIEFS.values():
         assert b.client.lower() not in src and not any(t in src for t in ("calendar_book", "purchase_create", "orders_find"))
+
+
+def test_the_general_code_names_no_client():
+    """A new client must need no change here. The hand-written reference app and its pipeline are the named exceptions."""
+    import io
+    import tokenize
+    from pathlib import Path
+    src = Path(__file__).resolve().parents[2] / "src/vdh"
+    names = ("larkspur", "halden", "boxdesk", "brookside", "label fee", "allergen", "spoiled")
+    found = []
+    for f in sorted(src.rglob("*.py")):
+        if "refund_desk" in f.parts or f.name.startswith("halden"):
+            continue
+        before = None
+        for k in tokenize.generate_tokens(io.StringIO(f.read_text()).readline):
+            doc = k.type == tokenize.STRING and before in (None, tokenize.NEWLINE, tokenize.INDENT, tokenize.NL)
+            if k.type != tokenize.COMMENT and not doc and any(n in k.string.lower() for n in names):
+                found.append((f.name, k.start[0], k.string[:40]))
+            before = k.type
+    # only the switch that selects the reference pipeline
+    assert {x[0] for x in found} <= {"generic.py"} and len(found) <= 4, found

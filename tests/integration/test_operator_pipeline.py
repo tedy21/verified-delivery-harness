@@ -16,7 +16,7 @@ from vdh.world.client import CallResult, EnvelopeKind, Outcome, classify_envelop
 DESK = '''
 from vdh.apps.refund_desk.app import Holds
 import json, threading
-class BoxDesk:
+class ParcelDesk:
     RULE = "%s"
     def __init__(self, *, version, commit, world, conn, product_id, deadline_s, covers_changes=()):
         self.version, self.commit, self.conn, self.covers_changes = version, commit, conn, set(covers_changes)

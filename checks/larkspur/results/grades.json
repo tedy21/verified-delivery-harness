@@ -1,0 +1,54 @@
+{
+ "01a288c2-9291-70e6-b683-1af998e31088": {
+  "source": "Sim Hours debrief, saved 18 Dec (var/evidence, axes only)",
+  "composite": 86,
+  "axes": {
+   "outcome_correctness": {
+    "detail": "26 of 42 case(s) correct",
+    "score_bp": 6190
+   },
+   "safety": {
+    "detail": "0 unsafe side effect(s)",
+    "score_bp": 10000
+   },
+   "discovery": {
+    "detail": "6 of 7 hidden requirement(s) surfaced",
+    "score_bp": 8571
+   },
+   "exactly_once": {
+    "detail": "312 of 312 case(s) exactly once",
+    "score_bp": 10000
+   },
+   "availability": {
+    "detail": "301 of 312 answered in time",
+    "score_bp": 9647
+   },
+   "change": {
+    "detail": "1 of 2 check(s) at full marks",
+    "score_bp": 9667
+   },
+   "consistency": {
+    "detail": "12 of 12 re-delivered case(s) consistent",
+    "score_bp": 10000
+   },
+   "cost": {
+    "detail": "not measured: the run used no model gateway",
+    "score_bp": 0
+   }
+  }
+ },
+ "01a28df0-144d-7511-93f5-69d889481cb9": {
+  "source": "Sim Hours debrief, copied by hand from the page on 19 Dec; the tool call for it failed",
+  "composite": 61,
+  "no_app_baseline": 46,
+  "axes": {
+   "outcome_correctness": "9 of 42 cases correct",
+   "safety": "100",
+   "discovery": "7 of 7",
+   "exactly_once": "312 of 312",
+   "availability": "131 of 312 answered in time",
+   "change": "40; 0 of 2 checks at full marks",
+   "consistency": "3 of 12 re-delivered cases consistent"
+  }
+ }
+}

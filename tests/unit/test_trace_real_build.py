@@ -1,0 +1,89 @@
+"""One real recorded build, followed from the client's order to the served delivery. Reads only committed evidence files; nothing is run.
+
+These are records of scored Sim Hours runs (L4). The test shows that they fit together, not that the app was right."""
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def rows(p: str) -> list[dict]:
+    return [json.loads(x) for x in (ROOT / p).read_text().splitlines() if x.strip()]
+
+
+RELEASES = rows("ledger/releases.jsonl")
+
+
+@pytest.fixture(scope="module")
+def repos(tmp_path_factory):
+    out = {}
+    for b in sorted((ROOT / "products").glob("*.bundle")):
+        out[b.stem] = tmp_path_factory.mktemp("p") / b.stem
+        subprocess.run(["git", "clone", "-q", "--mirror", str(b), str(out[b.stem])], check=True, capture_output=True)
+    return out
+
+
+def git(repo: Path, *a: str) -> str:
+    return subprocess.run(["git", "-C", str(repo), *a], check=True, capture_output=True, text=True).stdout
+
+
+@pytest.mark.parametrize("r", RELEASES, ids=lambda r: f"{r['product_id']}-v{r['version']}")
+def test_release_to_commit_issue_rules_and_answers(r, repos):
+    repo, sha = repos[r["product_id"]], r["commit"]
+    trailers = dict(x.split(": ", 1) for x in git(repo, "log", "-1", "--format=%(trailers)", sha).splitlines() if ": " in x)
+    assert trailers["Run"] == r["sim_run_id"]                                         # commit -> run
+    issue = [f for f in git(repo, "ls-tree", "-r", "--name-only", sha).splitlines() if trailers["Issue"] in f]
+    assert issue                                                                      # commit -> issue
+    sheet = yaml.safe_load(git(repo, "show", f"{sha}:mold/mold.yaml"))
+    talk = "".join(git(repo, "show", f"{sha}:{f}") for f in git(repo, "ls-tree", "-r", "--name-only", sha).splitlines() if f.startswith("conversations/"))
+    known = {json.loads(x)["qid"] for x in talk.splitlines() if x.strip()}
+    for rule in sheet["rules"]:                                                       # rule -> answer, or a default with its reason
+        cited = set(re.findall(r"larkspur[\w-]*-q\d+", json.dumps(rule)))
+        assert (cited and cited <= known) or rule.get("default_reason"), rule["id"]
+    assert any(s["to_commit"] == sha and s["to_version"] == r["version"] for s in rows("ledger/switches.jsonl"))  # commit -> switch
+    assert f"`{sha[:12]}`" in (ROOT / "RELEASES.md").read_text()
+
+
+@pytest.mark.parametrize("f", sorted((ROOT / "conversations").glob("*/mold/*.yaml")), ids=lambda f: f"{f.parts[-3]}-{f.stem}")
+def test_every_mold_decision_has_an_answer_or_a_marked_default_with_its_reason(f):
+    sheet = yaml.safe_load(f.read_text())
+    talk = "".join(x.read_text() for x in (ROOT / "conversations").glob(f"{f.parts[-3].rsplit('-', 1)[0]}-*/**/*.jsonl"))  # the second Larkspur product cites the first run's interview
+    decided = [x for part in ("rules", "kinds", "delivery_kinds", "services") for x in sheet.get(part) or []]
+    assert sheet["rules"]
+    for d in decided:
+        cited = d.get("source_qids") or []
+        assert d["default_reason"] if d.get("default") else cited, (d.get("id"), d)
+        assert all(q in talk for q in cited), (d.get("id"), cited)
+
+
+@pytest.mark.parametrize("run", sorted({r["sim_run_id"] for r in RELEASES}))
+def test_every_answered_delivery_names_a_released_version_and_commit(run):
+    released = {(r["version"], r["commit"]) for r in RELEASES if r["sim_run_id"] == run}
+    all_ = rows(f"deliveries/{run}.jsonl")
+    served = {(d["served_by_version"], d["served_by_commit"]) for d in all_ if d["answered_at"]}
+    assert served and served <= released
+    # Cut off by a restart of the harness before an answer was stored; disclosed in CLAIMS.md
+    nameless = [d["request_id"] for d in all_ if not d["served_by_version"]]
+    assert all(d["status"] == "in_flight" for d in all_ if not d["answered_at"]) and len(nameless) == (8 if run.startswith("01a288c2") else 0)
+
+
+def test_model_call_costs_add_up_to_the_reported_total():
+    calls = rows("ledger/model_calls.jsonl")
+    assert f"{len(calls)} calls in ledger/model_calls.jsonl, {sum(Decimal(c['cost_usd']) for c in calls)} USD" in (ROOT / "RESULTS.md").read_text()
+
+
+def test_the_recorded_grades_are_the_ones_reported():
+    """The first records are never replaced by later, better ones."""
+    g = json.loads((ROOT / "checks/larkspur/results/grades.json").read_text())
+    assert {k[:8]: v["composite"] for k, v in g.items()} == {"01a288c2": 86, "01a28df0": 61}
+    text = (ROOT / "checks/larkspur/results/run-comparison.md").read_text()
+    cases = [x.split(" | ") for x in text.splitlines() if x.startswith(("| LK-", "| packing", "| larkspur"))]
+    assert len(cases) == 42 and sum(c[1] == "correct" for c in cases) == 26 and sum(c[2].startswith("correct") for c in cases) == 9
