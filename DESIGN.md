@@ -28,6 +28,8 @@ A mold (`mold/schema.py`) holds the rules people stated, the delivery kinds, the
 
 **Provenance.** Every rule, delivery kind and service is a `Decided`: it either cites the qids that established it, or is a marked default with a `default_reason`. Every rule also carries a `reason`, and the program's `rule_basis` marks each rule confirmed, inferred or default.
 
+The source is kept for each decision, not for each field: a rule cites its answers once, for its text and all its parameters together. A change order's own text cannot be cited, because a source must be a question id; rules taken from it are marked default, with that as the reason. TRACE.md ("What a mold's sources prove") counts cited and default decisions for the best Larkspur run. The hand-written apps' molds have no program, so the validation of programs below does not apply to them.
+
 **What the program contains.** The program is data, not code:
 - *facts*: read from the payload, from read-only lookups, derived by arithmetic, or extracted from free text;
 - *ordered decision rows*: conditions leading to an outcome, each naming the mold rules it implements;
@@ -85,7 +87,9 @@ It never reads the builder's rows, amount expressions, caps or actions. It write
 - `VDH_REQUIRE_BUILDER_SESSION` is on and no sandboxed session left exactly this app;
 - the candidate failed its health check, which validates the program against the live tool list.
 
-Rules of kind reply, operational and success have no decision checks.
+In the generic pipeline, rules of kind reply, operational and success have no decision checks and are left out; the operator path needs a check for every rule of its mold.
+
+The gate runs nothing itself: it judges results it is given. Its `checks_run` counts executions, so 26 checks run twice are 52. The record holds that number and the failed checks, not the names of the passed ones; for Larkspur those are in `result.txt`, kept under `checks/larkspur/results/gate-runs/`.
 
 Each decision is appended to `<home>/ledger/gate_decisions.jsonl` (of the scored runs, only 01a28e79 and 01a28ec1 have them) with the product, version, commit, rules, failed checks and both models. `require_pass` accepts only a passing decision for that exact product, version and commit. A refusal opens an issue in the product repository, commits it, and releases nothing.
 
@@ -99,6 +103,8 @@ Each decision is appended to `<home>/ledger/gate_decisions.jsonl` (of the scored
 | `checks/larkspur/examine.py`, by hand | recorded live tickets, in another process, judged only by what changed in the client's records | cases nobody has seen |
 | `checks/larkspur/plant_bugs.py`, by hand | whether the acceptance checks notice 23 planted mistakes | mistakes nobody thought of |
 | `Runtime.check_health` | the tools the app needs are offered by the live services | that they answer well |
+
+One rule from the person's words to the check, the gate record and what the check misses: TRACE.md, "One check, the rule it covers, and what it misses".
 
 A release is refused when a check fails in either run, a rule has no check, a named check did not run, the result line is missing or does not add up, or the checks take more than 120 seconds. One assistant wrote the app and its checks, so they are separate programs, not separate minds. The releases of runs 01a288c2 and 01a28df0 were made before the second run, the rule coverage and the gate record existed; those of 01a28e79 and 01a28ec1 went through all three.
 
@@ -172,7 +178,7 @@ An approval is recorded with its exact actions before it is requested. Decision 
 
 1. The old version starts a hold: a case dated after the change is answered `deferred` and stored, with no world write.
 2. Discovery confirms the change.
-3. The builder writes the next mold version. Each replaced rule becomes a new rule with `supersedes` and `effective_from`; the old rule and its rows stay, so earlier cases keep the earlier rule by case time.
+3. The builder writes the next mold version. Each replaced rule becomes a new rule with `supersedes` and `effective_from`; the old rule and its rows stay, so earlier cases keep the earlier rule by case time. (Larkspur's hand-written version 2 reused the ids of two changed rules instead; their old wording is in `v1.yaml`, and `app/policy.json` holds both sets of values with the start time.)
 4. The examiner and gate run as for a new product.
 5. The new version is pushed, the live pointer is switched, and `report_change_live` is sent.
 6. The new version serves the held cases.

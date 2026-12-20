@@ -124,18 +124,114 @@ def defaults() -> list[str]:
             f"`allergen-unknown` has no answer behind it. I asked for ingredients in `{q43['qid']}` (to {q43['persona_id']}: \"{q43['question']}\") and got only the swap rule back: \"{said(q43['answer'])}\". That answer backs `allergen`, not `allergen-unknown`. The default is awaiting the client's confirmation."]
 
 
+def cell(x: Any) -> str:
+    return " ".join(str(x).split()).replace("|", "/")
+
+
+def raw_runs(pid: str, ver: str) -> list[list[str]]:
+    """The checks that passed, one list per run, from the raw output kept beside the gate record."""
+    out = (ROOT / f"checks/larkspur/results/gate-runs/{pid}/v{ver}/result.txt").read_text()
+    return [re.findall(r"^PASS (\S+)", part, re.M) for part in out.split("--- run ")[1:]]
+
+
+def one_release(pid: str = BEST, ver: str = "2") -> list[str]:
+    """One release with every link read from its own record, the routing choice included."""
+    def pick(f: str, **want: str) -> dict[str, Any]:
+        (found,) = [r for r in rows(f"ledger/{f}.jsonl") if all(r[k] == v for k, v in want.items())]
+        return found
+    r = pick("releases", product_id=pid, version=ver)
+    g, sw = pick("gate_decisions", gate_id=r["gate_id"]), pick("switches", product_id=pid, to_version=ver)
+    stages = [x for x in rows("ledger/stage_runs.jsonl") if x["commit"] == r["commit"]]
+    runs = raw_runs(pid, ver)
+    assert g["commit"] == sw["to_commit"] == r["commit"] and {x["sim_run_id"] for x in stages} == {r["sim_run_id"]} == {g["sim_run_id"]}
+    assert len(runs) == 2 and runs[0] == runs[1] and sum(map(len, runs)) == g["checks_run"]
+    # what the list of missing links below says; if a record ever holds one of them, this must be written again
+    assert not any(x["issue"] or x["routing_rule"] or x["model"] for x in stages) and r["mold_sha256"] is None and sw["sim_run_id"] is None
+    with tempfile.TemporaryDirectory() as t:
+        subprocess.run(["git", "clone", "-q", "--mirror", str(ROOT / f"products/{pid}.bundle"), t], check=True)
+        author, committer, trailers = subprocess.run(["git", "-C", t, "log", "-1", "--format=%an <%ae>%x00%cn <%ce>%x00%(trailers)", r["commit"]],
+                                                     check=True, capture_output=True, text=True).stdout.split("\0")
+        issue = re.search(r"Issue: (\S+)", trailers).group(1)  # type: ignore[union-attr]
+        asked = subprocess.run(["git", "-C", t, "show", f"{r['commit']}:issues/{issue}.md"], check=True, capture_output=True, text=True).stdout.split("\n\n")[2]
+    assert author == committer == r["commit_author"] and r["sim_run_id"] in trailers
+    n = sum(d["served_by_commit"] == r["commit"] and bool(d["answered_at"]) for d in rows(f"deliveries/{r['sim_run_id']}.jsonl"))
+    return ["| Link | Recorded value | Read from |", "|---|---|---|",
+            f"| Client request | `{r['order_id']}`: \"{cell(asked)}\" | the issue file in the commit |",
+            f"| Issue | `{issue}` | trailer `Issue:` of the commit |",
+            f"| Commit | `{r['commit']}` | ledger/releases.jsonl |",
+            f"| Product repository | products/{pid}.bundle, not pushed to a server | the bundle; `pushed_verified` is {str(r['pushed_verified']).lower()} |",
+            f"| Run | `{r['sim_run_id']}` | trailer `Run:`, and the release, gate and stage records |",
+            f"| Identity | `{author}`, author and committer | the commit |",
+            *(f"| Routing choice, stage \"{x['stage']}\" | `{x['id']}`: harness `{x['harness']}`, model **none**; reason \"{x['reason']}\" | ledger/stage_runs.jsonl |" for x in stages),
+            f"| Checks | {len(runs[0])} different checks, each run {len(runs)} times = **{g['checks_run']} executions** | gate record `checks_run`; checks/larkspur/results/gate-runs/{pid}/v{ver}/result.txt |",
+            f"| Gate | `{g['gate_id']}`: passed, {len(g['rules'])} rules, {len(g['uncovered_rules'])} uncovered, {len(g['checks_failed'])} failed | ledger/gate_decisions.jsonl |",
+            f"| Switch | version {sw['from_version']} to {sw['to_version']}, {sw['switched_at'][:19]} UTC | ledger/switches.jsonl |",
+            f"| Release | {r['reported']}, {r['reported_at'][:19]} UTC, names the same gate record | ledger/releases.jsonl |",
+            f"| Deliveries | {n} answered by this commit | deliveries/{r['sim_run_id']}.jsonl |", "",
+            "**Links that are not recorded directly:**", "",
+            "- The stage records leave `issue` empty. Stage and issue meet through the commit: the stage record names the commit, and the commit names the issue.",
+            "- `routing_rule` is empty and no model is named. The routing record holds a reason, not a choice between models.",
+            "- The release record leaves the mold version and hash empty. The mold is in the commit itself (`mold/v2.yaml`, `mold/HASHES`).",
+            "- The switch record leaves the run empty. It is joined by product, version and commit.",
+            "- The gate record holds how many checks ran, not their names. The names are in the raw output, `result.txt`."]
+
+
+def gate_counts() -> list[str]:
+    """`checks_run` counts executions. A version offered again has one record per offer."""
+    used = {r["gate_id"] for r in rows("ledger/releases.jsonl")}
+    out = ["| Gate record | Product, version | Decided (UTC) | Rules | Different checks | Executions (`checks_run`) | Released with it |", "|---|---|---|---|---|---|---|"]
+    for g in rows("ledger/gate_decisions.jsonl"):
+        live = g["gate_id"] in used
+        names = str(len(raw_runs(g["product_id"], g["version"])[0])) if live else "not kept"
+        out.append(f"| `{g['gate_id']}` | {g['product_id']} v{g['version']} | {g['ts_wall'][:19]} | {len(g['rules'])} | {names} | {g['checks_run']} | {'yes' if live else '**no**, passed, but the release was blocked'} |")
+    return [*out, "", "`checks_run` counts executions, not checks: every check runs twice, so 24 checks give 48 and 26 checks give 52. Version 2 has two more checks than version 1 "
+            "because the change order brought two rules. Version 1 of the best run has four records because it was offered four times while Sim Hours did not answer; "
+            "only the last one belongs to the release. The raw output of the first three was overwritten by the next offer."]
+
+
+def provenance() -> list[str]:
+    """How many decisions cite an answer. The source belongs to the decision, not to each field in it."""
+    out = ["| Mold | Part | Decisions | Cite an answer | Marked default |", "|---|---|---|---|---|"]
+    for ver in (1, 2):
+        sheet = yaml.safe_load((ROOT / f"conversations/{BEST}/mold/v{ver}.yaml").read_text())
+        for part in ("rules", "deliveries", "services", "success"):
+            d = sheet[part]
+            out.append(f"| v{ver} | {part} | {len(d)} | {sum(bool(x['source_qids']) for x in d)} | {sum(x['default'] for x in d)} |")
+    told = [r["id"] for r in sheet["rules"] if r["default_reason"] == "written in the change order itself"]
+    again = next(x for x in rows(f"conversations/{BEST}/larkspur-order-1-prepared.jsonl") if x["qid"] == "larkspur-order-1-p13")
+    return [*out, "",
+            "**What this proves, and what it does not:**", "",
+            "- **Decision level.** Each entry cites the answers it came from, or is a default with a reason. The schema (`src/vdh/mold/schema.py`, `Decided`) refuses anything else, and refuses a default that cites an answer.",
+            "- **Not field level.** The source covers the whole entry. `accounts-approval` cites q30 once; its `limit` (value, type, unit), its wording and its kind have no source of their own. The same holds for a tool's `writes` or `amount_field`.",
+            f"- **{', '.join(f'`{x}`' for x in told)}** are marked default in v2, although the client wrote them in the change order: the mold can cite an answer, not an order text. They are the client's words, not our guess. "
+            "One part is our reading: \"over EUR 20\" as more than 20.00, so that exactly 20.00 needs no approval. The question about it got no useful answer (`larkspur-change-1-q1`, first run).",
+            f"- **Asked again.** The mold cites the first run's interview. In the best run the limit was asked again and the answer was the same (`{again['qid']}`, {again['persona_id']}: \"{said(again['answer'])}\"), but the mold does not cite it.",
+            "- **History.** v2 stores the SHA-256 of v1 (`parent_sha256`, `mold/HASHES`). The Larkspur change reused the rule ids `cutoff` and `spoiled-credit`, with `supersedes` empty, so the older wording is only in v1.",
+            f"- **Unresolved.** The mold lists {len(sheet['open_questions'])} open questions: {' '.join(sheet['open_questions'])}"]
+
+
 def check_trace() -> list[str]:
     cov = json.loads((ROOT / "checks/larkspur/coverage.json").read_text())["checks"]
     names = [c for c, rules in cov.items() if "accounts-approval" in rules]
     planted = [x for x in (ROOT / "checks/larkspur/results/planted-bugs.txt").read_text().splitlines() if "| accounts-approval |" in x]
     q30 = next(x for x in rows(FIRST_TALK) if x["qid"] == "larkspur-order-1-q30")
+    def result(ver: str) -> str:
+        (gid,) = [r["gate_id"] for r in rows("ledger/releases.jsonl") if (r["product_id"], r["version"]) == (BEST, ver)]
+        n = sum("approval_from_300_euro_q30" in run for run in raw_runs(BEST, ver))
+        return f"passed {n} of 2 runs for version {ver}, then `{gid}` passed"
     return [f"- **Rule `accounts-approval`**, mold v2: \"Refunds of EUR 300.00 or more need Aoife's approval in #accounts before money moves.\" Limit 300.00.",
             f"- **Words behind it:** `{q30['qid']}`, {q30['persona_id']}: \"{said(q30['answer'])}\"",
             f"- **Checks that cover it** (`checks/larkspur/coverage.json`): {', '.join(f'`{n}`' for n in names)}.",
-            "- **What the main one does:** sends 299.99 (paid at once) and 300.00 (waits for approval), then sends the approval twice and expects one payment.",
+            "- **What the main one does:**", "",
+            "| Step in `approval_from_300_euro_q30` | Must happen | A mistake it catches |", "|---|---|---|",
+            "| A missing item of 299.99 | refunded at once, no approval | a limit that is too low |",
+            "| A missing item of 300.00 | no refund; an approval for 300.00 is asked in #accounts | 'over 300' in place of '300 or more' |",
+            "| Aoife's approval arrives twice | exactly one refund | a second payment for the same approval |", "",
+            f"- **Observed:** {result('1')}; {result('2')}. The check prints PASS for all three steps together, not a line for each.",
+            "- **These tickets are dated before the change order.** From 2026-03-10T13:00 a missing item over 20.00 needs approval, so 299.99 then waits too (check `change_order_1`). The 300.00 limit stays for spoiled items (`spoiled_limit_after_the_change_v2`).",
             f"- **Proof that it reacts:** {planted[0].split(' | ', 2)[2]}",
             "- **The gate:** it does not run this check. `pipeline/operator.py` `_accept` runs `acceptance.py` twice, each in its own process, on the exported commit. `release/gate.py` `decide` judges the results: every rule covered, nothing failed, money checks run twice. `require_pass` accepts only a decision for that exact product, version and commit.",
-            "- **What it misses:** it uses a fake of the client's services, not a real one. The assistant that wrote the app also wrote the check, so a shared misreading of the rule passes. The mapping in `coverage.json` says a check covers a rule; the planted bugs (22 of 23 caught) are the test of that. Builders could read the check: it is committed in every Larkspur release (checks/larkspur/results/barrier-audit.txt)."]
+            "- **What it misses:** it uses a fake of the client's services, not a real one. **It does not check who approved:** the app pays when the decision says approved and never reads the approver's name; it relies on the client's chat service to let only Aoife decide in #accounts (tests/integration/test_300_euro_rule.py shows it). A refused approval at 300.00 is in that test, not in this check. The doubled approval is stopped twice, by the desk and by the payment journal; with the desk's guard removed the check still passes, which is the one planted bug that was missed. The assistant that wrote the app also wrote the check, so a shared misreading of the rule passes. The mapping in `coverage.json` says a check covers a rule; the planted bugs (22 of 23 caught) are the test of that. Builders could read the check: it is committed in every Larkspur release (checks/larkspur/results/barrier-audit.txt)."]
 
 
 def text() -> str:
@@ -146,7 +242,9 @@ def text() -> str:
         "# TRACE", "", "Generated by scripts/trace.py from files in this repository; `python scripts/trace.py --check` compares it with them.", "",
         "## Every release, from order to deliveries", "", *releases(), "",
         "Sources: ledger/versions.jsonl, releases.jsonl, gate_decisions.jsonl, switches.jsonl, deliveries/, and the commits in products/*.bundle. "
-        "Stage times and costs of the two gated products are in ledger/stage_runs.jsonl, under the same run and commit.", "",
+        "Routing choice, time and cost of each stage are not in this table: they are in ledger/stage_runs.jsonl, under the same run and commit, for the two gated products only. The next section shows them for one release.", "",
+        "## One release, every link", "", *one_release(), "",
+        "## How many checks ran", "", *gate_counts(), "",
         "## Who made the repositories", "",
         "- **Harness repository:** a person, with an AI coding assistant.",
         "- **Halden Trail:** it has no product repository. Its releases are commits of the harness repository, made by a person.",
@@ -158,6 +256,7 @@ def text() -> str:
         "## What each Larkspur issue asked for", "", *issues(), "",
         "## Where the repository, issue and commit are created", "", *creation(), "",
         "## A rule with conversation behind it, and a default beside it", "", *defaults(), "",
+        "## What a mold's sources prove", "", *provenance(), "",
         "## One check, the rule it covers, and what it misses", "", *check_trace(), "",
         "## The repeated approval webhook, in detail", "",
         "The rule: an approval decision can arrive twice and must be acted on once. In Halden Run 5 the harness asked Sam four times. Only the first of these drew the rule; "

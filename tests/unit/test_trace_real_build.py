@@ -3,6 +3,7 @@
 These are records of scored Sim Hours runs (L4). The test shows that they fit together, not that the app was right."""
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import runpy
@@ -104,6 +105,15 @@ def test_the_raw_check_output_of_each_gated_release_fits_its_gate_record():
     for r in (r for r in RELEASES if r["gate_id"] in passed):
         out = (ROOT / f"checks/larkspur/results/gate-runs/{r['product_id']}/v{r['version']}/result.txt").read_text()
         assert len(re.findall(r"^PASS ", out, re.M)) == passed[r["gate_id"]]["checks_run"] and not re.search(r"^FAIL ", out, re.M)
+
+
+def test_the_planted_mistakes_were_tried_on_the_files_released_as_version_2(repos):
+    told = (ROOT / "checks/larkspur/results/planted-bugs.txt").read_text()
+    for r in (r for r in RELEASES if r["version"] == "2" and r["sim_run_id"][:8] in ("01a28e79", "01a28ec1")):
+        repo = repos[r["product_id"]]
+        names = sorted(f for f in git(repo, "ls-tree", "-r", "--name-only", r["commit"]).splitlines() if f.startswith("app/"))
+        sha = hashlib.sha256("".join(git(repo, "show", f"{r['commit']}:{f}") for f in names).encode()).hexdigest()[:16]
+        assert told.startswith(f"app files sha256 {sha};"), r["product_id"]
 
 
 def test_the_recorded_grades_are_the_ones_reported():
